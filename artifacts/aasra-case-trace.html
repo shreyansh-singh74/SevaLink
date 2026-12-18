@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Aasra — Before the shelter leg</title>
+  <style>
+    :root {
+      --aasra-signal: #d9f64b;
+      --aasra-signal-ink: #11170b;
+      --aasra-soft: color-mix(in srgb, var(--foreground, #edf0e8) 12%, transparent);
+      --aasra-rule: color-mix(in srgb, var(--foreground, #edf0e8) 22%, transparent);
+      --aasra-panel: color-mix(in srgb, var(--background, #101314) 84%, var(--foreground, #edf0e8) 16%);
+      --aasra-dim: color-mix(in srgb, var(--foreground, #edf0e8) 67%, transparent);
+      --aasra-good: #b9e979;
+      --aasra-alert: #ffbf72;
+      --aasra-bad: #ff927e;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html { color: var(--foreground, #edf0e8); background: transparent; }
+    body {
+      margin: 0;
+      color: var(--foreground, #edf0e8);
+      background: transparent;
+      font-family: var(--font-sans, Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+      line-height: 1.45;
+    }
+    button, input { font: inherit; }
+    button { color: inherit; }
+    a { color: inherit; }
+    .page { max-width: 1120px; margin: 0 auto; padding: 8px 0 32px; }
+    .mast {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 0 8px 14px; border-bottom: 1px solid var(--aasra-rule);
+      font: 600 11px/1.3 var(--mono); letter-spacing: .12em; text-transform: uppercase;
+      color: var(--aasra-dim);
+    }
+    .mark { color: var(--foreground, #edf0e8); letter-spacing: .18em; }
+    .sim-tag { color: var(--aasra-signal); border: 1px solid currentColor; padding: 5px 8px; white-space: nowrap; }
+    .hero {
+      position: relative; overflow: hidden; min-height: 250px;
+      padding: 34px clamp(18px, 4vw, 48px) 28px;
+      border-bottom: 1px solid var(--aasra-rule);
+      isolation: isolate;
+    }
+    .hero::before {
+      content: "10 PM — 4 AM"; position: absolute; z-index: -1;
+      right: -26px; top: 15px; white-space: nowrap;
+      color: color-mix(in srgb, var(--foreground, #edf0e8) 5%, transparent);
+      font: 900 clamp(76px, 15vw, 174px)/.85 var(--mono); letter-spacing: -.12em;
+      transform: rotate(-5deg);
+    }
+    .eyebrow, .section-kicker {
+      margin: 0 0 12px; color: var(--aasra-signal);
+      font: 700 11px/1.35 var(--mono); letter-spacing: .12em; text-transform: uppercase;
+    }
+    h1 {
+      max-width: 700px; margin: 0; font-size: clamp(42px, 7vw, 76px);
+      line-height: .96; letter-spacing: -.065em; font-weight: 760;
+    }
+    h1 .quiet { color: var(--aasra-dim); }
+    .hero-copy { max-width: 680px; margin: 20px 0 0; font-size: clamp(15px, 1.8vw, 18px); color: var(--aasra-dim); }
+    .hero-caption { margin-top: 20px; color: var(--aasra-dim); font: 11px/1.4 var(--mono); }
+    .hero-caption strong { color: var(--aasra-signal); font-weight: 650; }
+
+    .section { padding: 28px clamp(16px, 3vw, 30px); border-bottom: 1px solid var(--aasra-rule); }
+    .section-head { display: flex; justify-content: space-between; align-items: end; gap: 16px; margin-bottom: 19px; }
+    .section-head h2 { margin: 0; max-width: 650px; font-size: clamp(22px, 3vw, 32px); line-height: 1.06; letter-spacing: -.045em; }
+    .source-link { color: var(--aasra-dim); font: 11px/1.4 var(--mono); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+
+    .current-track { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); position: relative; }
+    .current-track::before { content: ""; position: absolute; top: 13px; left: 8px; right: 8px; border-top: 1px solid var(--aasra-rule); }
+    .stage { position: relative; padding: 0 18px 0 0; }
+    .node { width: 9px; height: 9px; position: relative; z-index: 1; margin: 9px 0 15px; border: 2px solid var(--aasra-signal); border-radius: 50%; background: var(--background, #101314); }
+    .stage-num { color: var(--aasra-dim); font: 11px/1 var(--mono); }
+    .stage h3 { margin: 8px 0 6px; font-size: 16px; line-height: 1.1; letter-spacing: -.02em; }
+    .stage p { margin: 0; max-width: 230px; color: var(--aasra-dim); font-size: 13px; }
+    .scope-note {
+      display: flex; gap: 12px; align-items: flex-start; margin: 23px 0 0;
+      padding: 12px 14px; border-left: 3px solid var(--aasra-signal); background: var(--aasra-soft);
+      color: var(--aasra-dim); font-size: 13px;
+    }
+    .scope-note strong { color: var(--foreground, #edf0e8); }
+
+    .aasra-section { padding-top: 30px; }
+    .handoff-band {
+      display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      align-items: center; gap: 13px; margin: 20px 0 25px;
+      font: 600 11px/1.3 var(--mono); text-transform: uppercase; letter-spacing: .08em;
+    }
+    .handoff-band .old, .handoff-band .new { border-top: 1px solid var(--aasra-rule); padding-top: 10px; color: var(--aasra-dim); }
+    .handoff-band .new { border-color: var(--aasra-signal); color: var(--aasra-signal); }
+    .handoff-band .arrow { color: var(--aasra-signal); font-size: 22px; }
+
+    .case-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
+    .case-head h2 { margin: 0; font-size: clamp(22px, 3vw, 34px); letter-spacing: -.045em; }
+    .case-meta { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 12px 0; border-top: 1px solid var(--aasra-rule); border-bottom: 1px solid var(--aasra-rule); color: var(--aasra-dim); font: 11px/1.5 var(--mono); }
+    .case-meta b { color: var(--foreground, #edf0e8); font-weight: 650; }
+    .trace-layout { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(260px, .75fr); gap: 0; margin-top: 22px; border-bottom: 1px solid var(--aasra-rule); }
+    .trace-main { padding: 4px clamp(14px, 2.5vw, 28px) 22px 0; }
+    .trace-side { padding: 4px 0 22px clamp(16px, 2.5vw, 28px); border-left: 1px solid var(--aasra-rule); }
+    .label { color: var(--aasra-dim); font: 700 10px/1.4 var(--mono); letter-spacing: .12em; text-transform: uppercase; }
+    .trace-line { margin-top: 14px; }
+    .trace-row { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 12px; position: relative; min-height: 63px; }
+    .trace-row:not(:last-child)::before { content: ""; position: absolute; left: 4px; top: 13px; bottom: -3px; border-left: 1px solid var(--aasra-rule); }
+    .trace-time { position: relative; z-index: 1; color: var(--aasra-dim); font: 11px/1.35 var(--mono); }
+    .trace-time::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 8px; border: 1px solid var(--aasra-dim); border-radius: 50%; background: var(--background, #101314); vertical-align: 1px; }
+    .trace-row.active .trace-time::before { border-color: var(--aasra-signal); background: var(--aasra-signal); box-shadow: 0 0 0 4px color-mix(in srgb, var(--aasra-signal) 14%, transparent); }
+    .trace-copy strong { display: block; font-size: 14px; line-height: 1.2; }
+    .trace-copy span { display: block; margin-top: 4px; color: var(--aasra-dim); font-size: 12px; }
+    .trace-copy .state-line { color: var(--aasra-signal); font: 700 10px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+    .trace-row.enter { animation: appear .34s ease-out both; }
+    @keyframes appear { from { opacity: .25; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+    .candidate-title { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+    .candidate-title small { color: var(--aasra-dim); font: 10px/1.3 var(--mono); text-transform: uppercase; }
+    .candidate-list { list-style: none; margin: 12px 0 18px; padding: 0; counter-reset: candidate; }
+    .candidate {
+      position: relative; padding: 11px 0 11px 29px; border-top: 1px solid var(--aasra-rule);
+      counter-increment: candidate;
+    }
+    .candidate::before { content: counter(candidate, decimal-leading-zero); position: absolute; left: 0; top: 13px; color: var(--aasra-dim); font: 10px/1.2 var(--mono); }
+    .candidate.active { border-top-color: var(--aasra-signal); }
+    .candidate.active::before { color: var(--aasra-signal); }
+    .candidate h3 { margin: 0; font-size: 13px; line-height: 1.25; }
+    .candidate p { margin: 4px 0 0; color: var(--aasra-dim); font: 10px/1.4 var(--mono); }
+    .purpose { display: inline-block; margin-left: 5px; color: var(--aasra-dim); border: 1px solid var(--aasra-rule); padding: 1px 4px; font-size: 9px; text-transform: uppercase; }
+    .candidate.active .purpose { color: var(--aasra-signal); border-color: color-mix(in srgb, var(--aasra-signal) 55%, transparent); }
+    .candidate-source { color: var(--aasra-dim); font-size: 11px; line-height: 1.45; }
+    .candidate-source a { text-underline-offset: 3px; }
+
+    .caretaker-view { margin-top: 17px; padding: 13px 14px; background: var(--aasra-soft); border-left: 2px solid var(--aasra-signal); }
+    .caretaker-view p { margin: 7px 0 0; color: var(--aasra-dim); font-size: 12px; }
+    .caretaker-view strong { color: var(--foreground, #edf0e8); }
+    .action-wrap { margin-top: 18px; }
+    .action-row { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+    .btn {
+      appearance: none; border: 1px solid var(--aasra-rule); background: transparent; color: var(--foreground, #edf0e8);
+      padding: 9px 11px; border-radius: 2px; cursor: pointer; font-size: 12px; line-height: 1.2;
+      transition: border-color .16s ease, background .16s ease, color .16s ease, transform .16s ease;
+    }
+    .btn:hover:not(:disabled) { border-color: var(--aasra-signal); transform: translateY(-1px); }
+    .btn:focus-visible { outline: 2px solid var(--aasra-signal); outline-offset: 2px; }
+    .btn.primary { background: var(--aasra-signal); border-color: var(--aasra-signal); color: var(--aasra-signal-ink); font-weight: 760; }
+    .btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--aasra-signal) 86%, white); }
+    .btn:disabled { opacity: .4; cursor: not-allowed; }
+    .btn.text { border-color: transparent; color: var(--aasra-dim); padding-left: 0; }
+    .btn.text:hover:not(:disabled) { color: var(--foreground, #edf0e8); }
+    .status-box { min-height: 64px; margin-top: 14px; padding: 11px 12px; border: 1px solid var(--aasra-rule); font-size: 12px; color: var(--aasra-dim); }
+    .status-box[data-kind="good"] { border-color: color-mix(in srgb, var(--aasra-good) 60%, transparent); }
+    .status-box[data-kind="alert"] { border-color: color-mix(in srgb, var(--aasra-alert) 60%, transparent); }
+    .status-box[data-kind="bad"] { border-color: color-mix(in srgb, var(--aasra-bad) 60%, transparent); }
+    .status-box strong { color: var(--foreground, #edf0e8); }
+    .timer { display: none; margin-top: 12px; color: var(--aasra-signal); font: 700 13px/1.4 var(--mono); }
+    .timer.visible { display: block; }
+    .timer-track { height: 3px; margin-top: 6px; background: var(--aasra-rule); overflow: hidden; }
+    .timer-fill { height: 100%; width: 100%; transform-origin: left; background: var(--aasra-signal); transition: transform 1s linear; }
+    .phone-actions { display: none; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--aasra-rule); }
+    .phone-actions.visible { display: block; }
+    .small-note { margin: 10px 0 0; color: var(--aasra-dim); font-size: 11px; line-height: 1.5; }
+
+    .aws-strip { display: grid; grid-template-columns: auto 1fr; align-items: start; gap: 14px; margin: 22px 0 0; padding-top: 17px; border-top: 1px solid var(--aasra-rule); }
+    .aws-mark { color: var(--aasra-signal); font: 700 10px/1.4 var(--mono); letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; }
+    .aws-copy { color: var(--aasra-dim); font-size: 12px; }
+    .aws-copy strong { color: var(--foreground, #edf0e8); font-weight: 600; }
+    code { color: var(--foreground, #edf0e8); font: 11px/1.4 var(--mono); }
+
+    .benefit { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 24px; align-items: start; }
+    .benefit h2 { margin: 0; max-width: 430px; font-size: clamp(24px, 3.6vw, 40px); line-height: 1.02; letter-spacing: -.05em; }
+    .benefit-copy { color: var(--aasra-dim); font-size: 14px; }
+    .benefit-copy p { margin: 0 0 12px; }
+    .benefit-copy strong { color: var(--foreground, #edf0e8); }
+    .scope-footer { padding: 20px clamp(16px, 3vw, 30px) 0; color: var(--aasra-dim); font-size: 11px; line-height: 1.6; }
+    .scope-footer p { margin: 0 0 8px; }
+    .scope-footer a { text-underline-offset: 2px; }
+    .scope-footer .caveat { color: var(--foreground, #edf0e8); }
+
+    @media (max-width: 760px) {
+      .page { padding-top: 4px; }
+      .hero { min-height: 225px; padding-top: 27px; }
+      .hero::before { right: -54px; top: 38px; font-size: 84px; }
+      .current-track { grid-template-columns: 1fr; gap: 12px; }
+      .current-track::before { top: 6px; bottom: 8px; left: 4px; right: auto; border-top: 0; border-left: 1px solid var(--aasra-rule); }
+      .stage { display: grid; grid-template-columns: 14px 1fr; column-gap: 12px; padding: 0; }
+      .node { grid-row: 1 / span 3; margin: 3px 0 0; }
+      .stage-num { align-self: center; }
+      .stage h3 { margin: 5px 0; }
+      .stage p { max-width: none; padding-bottom: 6px; }
+      .section-head { align-items: start; flex-direction: column; }
+      .trace-layout { grid-template-columns: 1fr; }
+      .trace-main { padding-right: 0; }
+      .trace-side { padding: 18px 0 20px; border-left: 0; border-top: 1px solid var(--aasra-rule); }
+      .benefit { grid-template-columns: 1fr; gap: 15px; }
+      .handoff-band { grid-template-columns: 1fr; gap: 8px; }
+      .handoff-band .arrow { transform: rotate(90deg); width: 20px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="mast">
+      <span class="mark">AASRA / CASE TRACE</span>
+      <span>Delhi night rescue · explainer</span>
+      <span class="sim-tag">Simulation</span>
+    </header>
+
+    <section class="hero" aria-labelledby="page-title">
+      <p class="eyebrow">The moment after pickup</p>
+      <h1 id="page-title">Before the <span class="quiet">shelter leg.</span></h1>
+      <p class="hero-copy">The rescue team is responding. The control-room dispatcher now needs a shelter that can receive the whole family. Aasra records the handoff, the source of each answer, and who approved the destination.</p>
+      <p class="hero-caption"><strong>10 PM—4 AM</strong> is DUSIB’s published winter rescue-team window. Every person, response and time shown below is a demo fixture.</p>
+    </section>
+
+    <section class="section" aria-labelledby="published-title">
+      <div class="section-head">
+        <div>
+          <p class="section-kicker">01 / Published process</p>
+          <h2 id="published-title">A report moves through existing people and channels.</h2>
+        </div>
+        <a class="source-link" href="https://delhishelterboard.in/main/wp-content/uploads/2026/11/D-636-Winter-Action-Plan-2026-27.pdf" target="_blank" rel="noreferrer">DUSIB Winter Action Plan ↗</a>
+      </div>
+      <div class="current-track" aria-label="Documented DUSIB winter rescue process">
+        <article class="stage">
+          <div class="node" aria-hidden="true"></div><span class="stage-num">01 / INTAKE</span>
+          <h3>Report received</h3>
+          <p>Rain Basera, the control-room helpline or another source.</p>
+        </article>
+        <article class="stage">
+          <div class="node" aria-hidden="true"></div><span class="stage-num">02 / CONTROL ROOM</span>
+          <h3>Case routed</h3>
+          <p>The central control room passes the information to the relevant rescue team.</p>
+        </article>
+        <article class="stage">
+          <div class="node" aria-hidden="true"></div><span class="stage-num">03 / FIELD RESPONSE</span>
+          <h3>Team responding</h3>
+          <p>SMA/NGO teams operate in their area during the 10 PM–4 AM winter window.</p>
+        </article>
+        <article class="stage">
+          <div class="node" aria-hidden="true"></div><span class="stage-num">04 / ARRIVAL</span>
+          <h3>Shelter or hospital</h3>
+          <p>The caretaker offers a place or cot according to availability; medical need may mean hospital response.</p>
+        </article>
+      </div>
+      <p class="scope-note"><strong>What Aasra adds is a proposal.</strong><span>The public plan describes shelter placement as available on arrival; it does not document a pre-arrival reservation. Aasra’s caretaker check is a simulated coordination step, not an existing DUSIB booking.</span></p>
+    </section>
+
+    <section class="section aasra-section" aria-labelledby="aasra-title">
+      <div class="section-head">
+        <div>
+          <p class="section-kicker">02 / Aasra proposal</p>
+          <h2 id="aasra-title">One case, one caretaker request at a time.</h2>
+        </div>
+        <span class="source-link">Human approval stays with the dispatcher</span>
+      </div>
+
+      <div class="handoff-band" aria-label="Aasra adds the proposed availability check after the rescue team is responding">
+        <span class="old">Rescue team assigned / responding</span>
+        <span class="arrow" aria-hidden="true">→</span>
+        <span class="new">Aasra check, before shelter-bound travel</span>
+      </div>
+
+      <div class="case-meta" aria-label="Synthetic case details">
+        <span><b>CASE</b> SIM-13-01</span>
+        <span><b>Pickup zone</b> Lodhi Road · sample</span>
+        <span><b>Group</b> 4 people · synthetic</span>
+        <span><b>Rule</b> keep together</span>
+        <span><b>Team</b> demo unit · responding</span>
+      </div>
+
+      <div class="trace-layout">
+        <div class="trace-main">
+          <p class="label">Event trace / source and time stay separate</p>
+          <div id="eventTrace" class="trace-line" aria-live="polite">
+            <div class="trace-row active">
+              <time class="trace-time">sample</time>
+              <div class="trace-copy"><strong>Case received by control room</strong><span>Existing report · synthetic case details entered by dispatcher.</span></div>
+            </div>
+            <div class="trace-row">
+              <time class="trace-time">sample</time>
+              <div class="trace-copy"><strong>Rescue team marked responding</strong><span>Dispatcher-selected demo team; no GPS connection.</span></div>
+            </div>
+          </div>
+          <div id="statusBox" class="status-box" data-kind="neutral"><strong>Next:</strong> choose the nearest candidate in the illustrative order, then request one caretaker response.</div>
+          <div id="timer" class="timer" aria-live="polite">
+            <span>SIMULATED WAIT · <span id="seconds">20</span>s remaining</span>
+            <div class="timer-track"><div id="timerFill" class="timer-fill"></div></div>
+          </div>
+          <div class="action-wrap">
+            <p class="label">Try an outcome</p>
+            <div class="action-row">
+              <button id="requestBtn" class="btn primary" type="button">Request current shelter check</button>
+              <button id="confirmBtn" class="btn" type="button" disabled>Can receive whole group</button>
+              <button id="declineBtn" class="btn" type="button" disabled>Cannot receive whole group</button>
+              <button id="callBtn" class="btn" type="button" disabled>Please call me</button>
+            </div>
+            <div id="phoneActions" class="phone-actions">
+              <p class="label">Dispatcher phone follow-up · recorded on this case</p>
+              <div class="action-row">
+                <button id="phoneYesBtn" class="btn" type="button">Phone: can receive</button>
+                <button id="phoneNoBtn" class="btn" type="button">Phone: cannot receive</button>
+              </div>
+            </div>
+            <div id="approvalActions" class="phone-actions">
+              <p class="label">Caretaker confirmed the whole group · dispatcher decision required</p>
+              <div class="action-row"><button id="approveBtn" class="btn primary" type="button">Approve destination</button></div>
+            </div>
+            <div id="nextActions" class="phone-actions">
+              <p class="label">This shelter declined · no automatic reassignment</p>
+              <div class="action-row"><button id="nextBtn" class="btn primary" type="button">Show next candidate</button></div>
+            </div>
+          </div>
+          <p class="small-note">Caretaker link fields: case ID, group size, keep-together requirement, relevant access need and a dispatcher-entered arrival window. No names, photos or precise pickup location.</p>
+        </div>
+
+        <aside class="trace-side" aria-label="Shelter candidate context">
+          <div class="candidate-title">
+            <span class="label">Cluster-13 candidates</span>
+            <small>sample order · approximate</small>
+          </div>
+          <ol id="candidateList" class="candidate-list">
+            <li class="candidate active" data-index="0">
+              <h3>Near Sai Baba Mandir, Lodhi Road <span class="purpose">Families</span></h3>
+              <p>NS 218 · Cluster-13 · SPYM</p>
+            </li>
+            <li class="candidate" data-index="1">
+              <h3>Nizamuddin, Tikona Park-4 <span class="purpose">Families</span></h3>
+              <p>NS 669 · Cluster-13 · SPYM</p>
+            </li>
+            <li class="candidate" data-index="2">
+              <h3>Nizamuddin, Tikona Park-1 <span class="purpose">General</span></h3>
+              <p>NS 539 · Cluster-13 · SPYM</p>
+            </li>
+          </ol>
+          <p class="candidate-source">The shelter names and purpose labels come from the DUSIB roster checked 17 Dec 2026. Candidate order is illustrative; this view gives no verified coordinates or road travel time. A purpose label is context, not proof of compatibility.</p>
+          <div class="caretaker-view">
+            <span class="label">Caretaker sees</span>
+            <p><strong>SIM-13-01 · 4 together</strong><br>Access need: none in this sample<br>Arrival window: entered by dispatcher</p>
+          </div>
+        </aside>
+      </div>
+
+      <div class="aws-strip">
+        <span class="aws-mark">Proposed AWS trace</span>
+        <div class="aws-copy"><strong>API Gateway → Python Lambda → DynamoDB event record → Step Functions wait.</strong> A response records its source and time. The 20-second timer is demo-only; expiry becomes <code>UNCONFIRMED</code>, prompts a call and never auto-assigns. The AWS flow shown here is a design, not a deployed integration.</div>
+      </div>
+    </section>
+
+    <section class="section benefit" aria-labelledby="benefit-title">
+      <div>
+        <p class="section-kicker">03 / Why a person benefits</p>
+        <h2 id="benefit-title">The family stays one case while people make the decisions.</h2>
+      </div>
+      <div class="benefit-copy">
+        <p><strong>For the family:</strong> the proposed workflow keeps the group together and makes an access need visible to the caretaker before the team travels to a shelter.</p>
+        <p><strong>For the dispatcher:</strong> a dated public occupancy figure cannot masquerade as a live answer. A caretaker response, a phone follow-up and the dispatcher’s approval are separate events.</p>
+        <p><strong>For the rescue team:</strong> Aasra records a destination only after a human approves it. Existing dispatch channels remain in charge.</p>
+      </div>
+    </section>
+
+    <footer class="scope-footer">
+      <p class="caveat">Prototype boundary: public reports establish the control-room and rescue-team workflow; they do not establish that incompatible family placements are currently occurring. This explainer uses synthetic cases and simulated caretaker responses, and has not been validated with a DUSIB operator.</p>
+      <p>Sources: <a href="https://delhishelterboard.in/main/wp-content/uploads/2026/11/D-636-Winter-Action-Plan-2026-27.pdf" target="_blank" rel="noreferrer">Winter Action Plan 2026–27</a> · <a href="https://delhishelterboard.in/occupancy-report/index-ag2.php" target="_blank" rel="noreferrer">shelter roster</a> · <a href="https://delhishelterboard.in/occupancy-report/index-dt.php" target="_blank" rel="noreferrer">occupancy report</a> · <a href="https://play.google.com/store/apps/details?id=com.dusib.renbaseranightshelter" target="_blank" rel="noreferrer">Rain Basera app</a>.</p>
+    </footer>
+  </main>
+
+  <script>
+    const candidates = [...document.querySelectorAll(".candidate")];
+    const trace = document.getElementById("eventTrace");
+    const statusBox = document.getElementById("statusBox");
+    const requestBtn = document.getElementById("requestBtn");
+    const confirmBtn = document.getElementById("confirmBtn");
+    const declineBtn = document.getElementById("declineBtn");
+    const callBtn = document.getElementById("callBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const approveBtn = document.getElementById("approveBtn");
+    const timer = document.getElementById("timer");
+    const seconds = document.getElementById("seconds");
+    const timerFill = document.getElementById("timerFill");
+    const phoneActions = document.getElementById("phoneActions");
+    const approvalActions = document.getElementById("approvalActions");
+    const nextActions = document.getElementById("nextActions");
+    let candidateIndex = 0;
+    let requestActive = false;
+    let remaining = 20;
+    let clock = null;
+
+    function nowLabel() {
+      return new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(new Date());
+    }
+    function addEvent(title, detail, kind = "") {
+      const row = document.createElement("div");
+      row.className = `trace-row enter ${kind}`;
+      const time = document.createElement("time");
+      time.className = "trace-time";
+      time.textContent = nowLabel();
+      const copy = document.createElement("div");
+      copy.className = "trace-copy";
+      const strong = document.createElement("strong");
+      strong.textContent = title;
+      const span = document.createElement("span");
+      span.textContent = detail;
+      copy.append(strong, span);
+      row.append(time, copy);
+      trace.append(row);
+      row.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+    function currentName() {
+      const heading = candidates[candidateIndex]?.querySelector("h3");
+      return heading ? heading.childNodes[0].textContent.trim() : "selected shelter";
+    }
+    function setStatus(title, detail, kind = "neutral") {
+      statusBox.dataset.kind = kind;
+      statusBox.innerHTML = `<strong>${title}</strong> ${detail}`;
+    }
+    function setCandidate(index) {
+      candidateIndex = index;
+      candidates.forEach((item, i) => item.classList.toggle("active", i === index));
+    }
+    function stopTimer() {
+      if (clock) clearInterval(clock);
+      clock = null;
+      timer.classList.remove("visible");
+      requestActive = false;
+      confirmBtn.disabled = true;
+      declineBtn.disabled = true;
+      callBtn.disabled = true;
+      requestBtn.disabled = false;
+    }
+    function startTimer() {
+      stopTimer();
+      requestActive = true;
+      remaining = 20;
+      seconds.textContent = remaining;
+      timerFill.style.transform = "scaleX(1)";
+      timer.classList.add("visible");
+      confirmBtn.disabled = false;
+      declineBtn.disabled = false;
+      callBtn.disabled = false;
+      requestBtn.disabled = true;
+      addEvent(`Availability request sent to ${currentName()}`, "Single-case demo link · response timer started.", "active");
+      setStatus("AWAITING CARETAKER", "A reply is needed before the dispatcher can approve this shelter.", "neutral");
+      clock = setInterval(() => {
+        remaining -= 1;
+        seconds.textContent = remaining;
+        timerFill.style.transform = `scaleX(${Math.max(0, remaining / 20)})`;
+        if (remaining <= 0) markUnconfirmed();
+      }, 1000);
+    }
+    function markUnconfirmed() {
+      stopTimer();
+      requestBtn.disabled = true;
+      addEvent("No reply · availability unconfirmed", "This is not a rejection. Dispatcher must call or coordinate another option.", "active");
+      setStatus("UNCONFIRMED", "No automatic reassignment. Prompt the dispatcher to call or coordinate an alternative.", "alert");
+      phoneActions.classList.add("visible");
+      nextActions.classList.remove("visible");
+    }
+    function confirmByLink() {
+      if (!requestActive) return;
+      stopTimer();
+      requestBtn.disabled = true;
+      addEvent("Caretaker confirmed the whole group", `${currentName()} · simulated link response · ${nowLabel()}.`, "active");
+      setStatus("CARETAKER CONFIRMED", "The whole group can be received now. Dispatcher approval is still required.", "good");
+      approvalActions.classList.add("visible");
+      phoneActions.classList.remove("visible");
+    }
+    function declineByLink() {
+      if (!requestActive) return;
+      stopTimer();
+      requestBtn.disabled = true;
+      addEvent("Caretaker cannot receive the whole group", `${currentName()} · simulated link response · no partial placement offered.`, "active");
+      setStatus("SHELTER DECLINED", "The case remains one group. Dispatcher may request the next candidate.", "bad");
+      nextActions.classList.add("visible");
+    }
+    function requestCall() {
+      if (!requestActive) return;
+      stopTimer();
+      requestBtn.disabled = true;
+      addEvent("Caretaker asked for a phone call", `${currentName()} · response source: link · dispatcher follow-up required.`, "active");
+      setStatus("CALL REQUESTED", "The dispatcher calls and records the outcome on this case.", "alert");
+      phoneActions.classList.add("visible");
+    }
+    function phoneOutcome(canReceive) {
+      phoneActions.classList.remove("visible");
+      if (canReceive) {
+        requestBtn.disabled = true;
+        addEvent("Phone follow-up: caretaker confirms", `${currentName()} · dispatcher-recorded response · ${nowLabel()}.`, "active");
+        setStatus("CARETAKER CONFIRMED BY PHONE", "The whole group can be received now. Dispatcher approval is still required.", "good");
+        approvalActions.classList.add("visible");
+      } else {
+        requestBtn.disabled = true;
+        addEvent("Phone follow-up: caretaker cannot receive group", `${currentName()} · dispatcher-recorded response · ${nowLabel()}.`, "active");
+        setStatus("SHELTER DECLINED", "The case remains one group. Dispatcher may request the next candidate.", "bad");
+        nextActions.classList.add("visible");
+      }
+    }
+    function showNextCandidate() {
+      nextActions.classList.remove("visible");
+      phoneActions.classList.remove("visible");
+      approvalActions.classList.remove("visible");
+      if (candidateIndex + 1 >= candidates.length) {
+        addEvent("No confirmed compatible option in this demo cluster", "Family remains together · case returned for control-room review.", "active");
+        setStatus("CONTROL-ROOM REVIEW", "No destination is assigned. Keep the family together and coordinate a human alternative.", "alert");
+        requestBtn.disabled = true;
+        return;
+      }
+      setCandidate(candidateIndex + 1);
+      requestBtn.disabled = false;
+      addEvent("Dispatcher chose the next candidate", `${currentName()} · request has not been sent yet.`, "active");
+      setStatus("NEXT CANDIDATE READY", "The dispatcher decides whether to request this shelter. Nothing is sent automatically.", "neutral");
+    }
+    function approveDestination() {
+      approvalActions.classList.remove("visible");
+      requestBtn.disabled = true;
+      addEvent("Dispatcher approved destination", `${currentName()} · approval time recorded · team coordination remains on existing channels.`, "active");
+      setStatus("DESTINATION RECORDED", "Aasra records the approved destination and time. The dispatcher coordinates the team through existing channels.", "good");
+      requestBtn.disabled = true;
+    }
+
+    requestBtn.addEventListener("click", startTimer);
+    confirmBtn.addEventListener("click", confirmByLink);
+    declineBtn.addEventListener("click", declineByLink);
+    callBtn.addEventListener("click", requestCall);
+    document.getElementById("phoneYesBtn").addEventListener("click", () => phoneOutcome(true));
+    document.getElementById("phoneNoBtn").addEventListener("click", () => phoneOutcome(false));
+    nextBtn.addEventListener("click", showNextCandidate);
+    approveBtn.addEventListener("click", approveDestination);
+  </script>
+</body>
+</html>
