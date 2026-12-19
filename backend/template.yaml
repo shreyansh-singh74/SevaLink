@@ -1,0 +1,149 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Blanket Run - Winter Relief Distribution System
+
+Globals:
+  Function:
+    Timeout: 30
+    Runtime: python3.11
+    Environment:
+      Variables:
+        COLLECTION_POINTS_TABLE: !Ref CollectionPointsTable
+        SHELTER_REQUESTS_TABLE: !Ref ShelterRequestsTable
+        ASSIGNMENTS_TABLE: !Ref AssignmentsTable
+  Api:
+    Cors:
+      AllowMethods: "'GET,POST,PUT,DELETE,OPTIONS'"
+      AllowHeaders: "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token'"
+      AllowOrigin: "'*'"
+
+Resources:
+  # DynamoDB Tables
+  CollectionPointsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: BlanketRun-CollectionPoints
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+
+  ShelterRequestsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: BlanketRun-ShelterRequests
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+
+  AssignmentsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: BlanketRun-Assignments
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+
+  # Lambda Functions
+  CollectionPointsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: collection_points.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref CollectionPointsTable
+      Events:
+        ListCollectionPoints:
+          Type: Api
+          Properties:
+            Path: /collection-points
+            Method: GET
+        CreateCollectionPoint:
+          Type: Api
+          Properties:
+            Path: /collection-points
+            Method: POST
+        GetCollectionPoint:
+          Type: Api
+          Properties:
+            Path: /collection-points/{id}
+            Method: GET
+        UpdateCollectionPoint:
+          Type: Api
+          Properties:
+            Path: /collection-points/{id}
+            Method: PUT
+
+  ShelterRequestsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: shelter_requests.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ShelterRequestsTable
+      Events:
+        ListShelterRequests:
+          Type: Api
+          Properties:
+            Path: /shelter-requests
+            Method: GET
+        CreateShelterRequest:
+          Type: Api
+          Properties:
+            Path: /shelter-requests
+            Method: POST
+        GetShelterRequest:
+          Type: Api
+          Properties:
+            Path: /shelter-requests/{id}
+            Method: GET
+        UpdateShelterRequest:
+          Type: Api
+          Properties:
+            Path: /shelter-requests/{id}
+            Method: PUT
+
+  SeedDataFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: seed_data.handler
+      Timeout: 60
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref CollectionPointsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ShelterRequestsTable
+      Events:
+        SeedData:
+          Type: Api
+          Properties:
+            Path: /seed-data
+            Method: POST
+
+Outputs:
+  ApiEndpoint:
+    Description: "API Gateway endpoint URL"
+    Value: !Sub "https://${ServerlessRestApi}.execute-api.${AWS::Region}.amazonaws.com/Prod/"
+  CollectionPointsTableName:
+    Description: "Collection Points DynamoDB table"
+    Value: !Ref CollectionPointsTable
+  ShelterRequestsTableName:
+    Description: "Shelter Requests DynamoDB table"
+    Value: !Ref ShelterRequestsTable
+  AssignmentsTableName:
+    Description: "Assignments DynamoDB table"
+    Value: !Ref AssignmentsTable
