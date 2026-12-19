@@ -18,14 +18,38 @@ def _to_dynamo(value):
     return value
 
 
+def _clear_assignments(table):
+    """Delete all assignment-table rows, including idempotency marker rows."""
+    deleted = 0
+    scan_args = {
+        "ConsistentRead": True,
+        "ProjectionExpression": "#record_id",
+        "ExpressionAttributeNames": {"#record_id": "id"},
+    }
+    while True:
+        result = table.scan(**scan_args)
+        for item in result.get("Items", []):
+            record_id = item.get("id")
+            if record_id is not None:
+                table.delete_item(Key={"id": record_id})
+                deleted += 1
+        last_key = result.get("LastEvaluatedKey")
+        if not last_key:
+            return deleted
+        scan_args["ExclusiveStartKey"] = last_key
+
+
 def handler(event, context):
-    """Write the demo fixture to the two DynamoDB tables."""
+    """Reset the simulated fixture and remove all generated assignments."""
     try:
         import boto3
 
         dynamodb = boto3.resource("dynamodb")
         points_table = dynamodb.Table(os.environ["COLLECTION_POINTS_TABLE"])
         requests_table = dynamodb.Table(os.environ["SHELTER_REQUESTS_TABLE"])
+        assignments_table = dynamodb.Table(os.environ["ASSIGNMENTS_TABLE"])
+
+        cleared_assignments = _clear_assignments(assignments_table)
 
         with points_table.batch_writer() as batch:
             for point in deepcopy(COLLECTION_POINTS):
@@ -41,6 +65,7 @@ def handler(event, context):
             "shelterRequests": len(SHELTER_REQUESTS),
             "totalInventory": sum(point["inventory"] for point in COLLECTION_POINTS),
             "totalDemand": sum(request["quantity"] for request in SHELTER_REQUESTS),
+            "assignmentsCleared": cleared_assignments,
             "dataOrigin": "SIMULATED",
         }
         return {

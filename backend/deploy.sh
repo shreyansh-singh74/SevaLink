@@ -5,6 +5,27 @@
 
 set -e
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$SCRIPT_DIR"
+
+# Load only the local, non-secret deployment settings if present. AWS
+# authentication should come from the AWS CLI profile, never from this file.
+if [ -f ".env" ]; then
+    set -a
+    # shellcheck disable=SC1091
+    source ".env"
+    set +a
+fi
+
+STACK_NAME="${BLANKET_RUN_STACK_NAME:-blanket-run-dev}"
+
+# The CLI tools installed for this workspace live in the standard user-local
+# directory, which may not be on PATH in a non-login shell.
+if [ -d "$HOME/.local/bin" ]; then
+    PATH="$HOME/.local/bin:$PATH"
+    export PATH
+fi
+
 echo "🚀 Blanket Run - Backend Deployment"
 echo "===================================="
 echo ""
@@ -23,20 +44,30 @@ if ! command -v sam &> /dev/null; then
     exit 1
 fi
 
-# Check AWS credentials
-echo "🔍 Checking AWS credentials..."
-if ! aws sts get-caller-identity &> /dev/null; then
-    echo "❌ AWS credentials not configured. Run: aws configure"
+# Check that the active default/profile credential chain can reach AWS.
+echo "🔍 Checking AWS identity..."
+if ! aws sts get-caller-identity --query UserId --output text >/dev/null 2>&1; then
+    echo "❌ No usable AWS identity was found for the active CLI profile."
+    echo "   Sign in with 'aws login' or configure a profile with 'aws configure sso'."
+    echo "   For a named profile, set AWS_PROFILE before running this script."
     exit 1
 fi
 
-ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
-REGION=$(aws configure get region || echo "ap-south-1")
+REGION="${AWS_REGION:-${AWS_DEFAULT_REGION:-}}"
+if [ -z "$REGION" ]; then
+    REGION="$(aws configure get region 2>/dev/null || true)"
+fi
+if [ -z "$REGION" ]; then
+    REGION="ap-south-1"
+fi
 
-echo "✅ AWS Account: $ACCOUNT_ID"
+echo "✅ AWS identity is available."
 echo "✅ Region: $REGION"
+echo "✅ Stack: $STACK_NAME"
 echo ""
 
+PUBLIC_IP=$(curl -4fsS https://checkip.amazonaws.com)
+DEMO_CIDR=$(python3 -c 'import ipaddress,sys; print(str(ipaddress.IPv4Address(sys.argv[1])) + "/32")' "$PUBLIC_IP")
 # Build
 echo "🔨 Building SAM application..."
 sam build
@@ -52,18 +83,18 @@ echo ""
 # Check if samconfig.toml exists (first deployment or not)
 if [ -f "samconfig.toml" ]; then
     echo "📦 Deploying to AWS (using saved config)..."
-    sam deploy
+    sam deploy --stack-name "$STACK_NAME" --region "$REGION" --parameter-overrides "DemoCidr=$DEMO_CIDR"
 else
     echo "📦 First deployment - running guided setup..."
     echo ""
     echo "When prompted:"
-    echo "  - Stack Name: blanket-run-dev"
+    echo "  - Stack Name: $STACK_NAME"
     echo "  - AWS Region: $REGION"
     echo "  - Confirm changes: Y"
     echo "  - Allow IAM role creation: Y"
     echo "  - Save arguments: Y"
     echo ""
-    sam deploy --guided
+    sam deploy --guided --stack-name "$STACK_NAME" --region "$REGION" --parameter-overrides "DemoCidr=$DEMO_CIDR"
 fi
 
 if [ $? -ne 0 ]; then
@@ -78,7 +109,7 @@ echo ""
 # Get the API endpoint
 echo "🔍 Fetching API endpoint..."
 API_ENDPOINT=$(aws cloudformation describe-stacks \
-    --stack-name blanket-run-dev \
+    --stack-name "$STACK_NAME" --region "$REGION" \
     --query 'Stacks[0].Outputs[?OutputKey==`ApiEndpoint`].OutputValue' \
     --output text 2>/dev/null || echo "")
 
@@ -96,8 +127,16 @@ else
     echo ""
     if [[ $REPLY =~ ^[Yy]$ ]]; then
         echo "🌱 Seeding database..."
-        SEED_RESPONSE=$(curl -s -X POST "${API_ENDPOINT}seed-data")
-        echo "Response: $SEED_RESPONSE"
+        SEED_FUNCTION=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --region "$REGION" \
+            --query "Stacks[0].Outputs[?OutputKey=='SeedFunctionName'].OutputValue | [0]" --output text)
+        RESULT=$(mktemp)
+        trap 'rm -f "$RESULT"' EXIT
+        aws lambda invoke --region "$REGION" --function-name "$SEED_FUNCTION" "$RESULT"
+        python3 -c 'import json, sys
+response = json.load(sys.stdin)
+if response.get("statusCode") != 200:
+    sys.exit("Demo seed failed. Inspect the Lambda logs.")
+print(response["body"])' < "$RESULT"
         echo ""
         
         echo "✅ Testing API..."
@@ -109,10 +148,10 @@ else
 fi
 
 echo ""
-echo "🎉 Phase 1 Complete!"
+echo "🎉 AWS backend deployment complete!"
 echo ""
 echo "Next steps:"
-echo "  1. Test the API endpoints"
-echo "  2. Verify data in DynamoDB console"
-echo "  3. Move to Phase 2: Allocation Algorithm"
+echo "  1. Set the deployed API endpoint in the dashboard with ?api=<endpoint>"
+echo "  2. Confirm simulated records are visible in DynamoDB"
+echo "  3. Verify approval, concurrent claims and request changes"
 echo ""

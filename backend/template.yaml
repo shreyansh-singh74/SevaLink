@@ -2,6 +2,11 @@ AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 Description: Blanket Run - Winter Relief Distribution System
 
+Parameters:
+  DemoCidr:
+    Type: String
+    Description: Public IPv4 address of the demo network with /32 suffix
+
 Globals:
   Function:
     Timeout: 30
@@ -14,10 +19,19 @@ Globals:
   Api:
     Cors:
       AllowMethods: "'GET,POST,PUT,DELETE,OPTIONS'"
-      AllowHeaders: "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token'"
+      AllowHeaders: "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token,Idempotency-Key'"
       AllowOrigin: "'*'"
 
 Resources:
+  BlanketApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: Prod
+      EndpointConfiguration: REGIONAL
+      Auth:
+        ResourcePolicy:
+          IpRangeWhitelist:
+            - !Ref DemoCidr
   # DynamoDB Tables
   CollectionPointsTable:
     Type: AWS::DynamoDB::Table
@@ -68,21 +82,25 @@ Resources:
         ListCollectionPoints:
           Type: Api
           Properties:
+            RestApiId: !Ref BlanketApi
             Path: /collection-points
             Method: GET
         CreateCollectionPoint:
           Type: Api
           Properties:
+            RestApiId: !Ref BlanketApi
             Path: /collection-points
             Method: POST
         GetCollectionPoint:
           Type: Api
           Properties:
+            RestApiId: !Ref BlanketApi
             Path: /collection-points/{id}
             Method: GET
         UpdateCollectionPoint:
           Type: Api
           Properties:
+            RestApiId: !Ref BlanketApi
             Path: /collection-points/{id}
             Method: PUT
 
@@ -98,21 +116,25 @@ Resources:
         ListShelterRequests:
           Type: Api
           Properties:
+            RestApiId: !Ref BlanketApi
             Path: /shelter-requests
             Method: GET
         CreateShelterRequest:
           Type: Api
           Properties:
+            RestApiId: !Ref BlanketApi
             Path: /shelter-requests
             Method: POST
         GetShelterRequest:
           Type: Api
           Properties:
+            RestApiId: !Ref BlanketApi
             Path: /shelter-requests/{id}
             Method: GET
         UpdateShelterRequest:
           Type: Api
           Properties:
+            RestApiId: !Ref BlanketApi
             Path: /shelter-requests/{id}
             Method: PUT
 
@@ -127,17 +149,106 @@ Resources:
             TableName: !Ref CollectionPointsTable
         - DynamoDBCrudPolicy:
             TableName: !Ref ShelterRequestsTable
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:Scan
+                - dynamodb:DeleteItem
+              Resource: !GetAtt AssignmentsTable.Arn
+
+  HealthFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: health.handler
       Events:
-        SeedData:
+        Health:
           Type: Api
           Properties:
-            Path: /seed-data
+            RestApiId: !Ref BlanketApi
+            Path: /health
+            Method: GET
+
+  AllocationFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: allocation.handler
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:Scan
+              Resource:
+                - !GetAtt CollectionPointsTable.Arn
+                - !GetAtt ShelterRequestsTable.Arn
+      Events:
+        CreateAllocationProposal:
+          Type: Api
+          Properties:
+            RestApiId: !Ref BlanketApi
+            Path: /allocation-proposals
+            Method: POST
+
+  AssignmentsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: assignments.handler
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:Scan
+              Resource:
+                - !GetAtt CollectionPointsTable.Arn
+                - !GetAtt ShelterRequestsTable.Arn
+                - !GetAtt AssignmentsTable.Arn
+            - Effect: Allow
+              Action:
+                - dynamodb:UpdateItem
+                - dynamodb:ConditionCheckItem
+              Resource:
+                - !GetAtt CollectionPointsTable.Arn
+                - !GetAtt ShelterRequestsTable.Arn
+            - Effect: Allow
+              Action:
+                - dynamodb:PutItem
+                - dynamodb:GetItem
+                - dynamodb:UpdateItem
+              Resource: !GetAtt AssignmentsTable.Arn
+      Events:
+        ReplanRequest:
+          Type: Api
+          Properties:
+            RestApiId: !Ref BlanketApi
+            Path: /shelter-requests/{id}/replan
+            Method: POST
+        ApproveAllocation:
+          Type: Api
+          Properties:
+            RestApiId: !Ref BlanketApi
+            Path: /allocation-approvals
+            Method: POST
+        ListAssignments:
+          Type: Api
+          Properties:
+            RestApiId: !Ref BlanketApi
+            Path: /assignments
+            Method: GET
+        ClaimAssignment:
+          Type: Api
+          Properties:
+            RestApiId: !Ref BlanketApi
+            Path: /assignments/{id}/claim
             Method: POST
 
 Outputs:
+  SeedFunctionName:
+    Value: !Ref SeedDataFunction
   ApiEndpoint:
     Description: "API Gateway endpoint URL"
-    Value: !Sub "https://${ServerlessRestApi}.execute-api.${AWS::Region}.amazonaws.com/Prod/"
+    Value: !Sub "https://${BlanketApi}.execute-api.${AWS::Region}.amazonaws.com/Prod/"
   CollectionPointsTableName:
     Description: "Collection Points DynamoDB table"
     Value: !Ref CollectionPointsTable

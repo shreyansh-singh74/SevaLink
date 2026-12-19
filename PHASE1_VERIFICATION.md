@@ -1,38 +1,23 @@
-# Phase 1: Local verification
+# Blanket Run implementation verification
 
-**Status:** Local prototype built; smoke verification passed.  
-**Data:** Simulated only.  
-**AWS deployment:** Not done; AWS CLI/SAM/credentials are not configured in this environment.
+## Local React app
 
-## Start it
+- `npm install` in `backend/frontend`: completed; 0 reported vulnerabilities.
+- `npm run build`: passed; Vite produced the React bundle under `backend/frontend/dist/`.
+- `./backend/test-local.sh`: passed all 38 smoke assertions.
+- `python3 -m py_compile backend/local_server.py backend/src/*.py`: passed.
+- `git diff --check`: passed.
+- Coverage includes the served React shell, local API, coordinate validation, allocation totals and priority order, stale proposal rejection, approval and reservation, idempotent retry, remaining-demand accounting, assignment reload, and ten concurrent attempts with one winner and nine conflicts.
+- The confirmed change from 90 to 80 protects the claimed pickup, releases 10 once, and enables separate approval for West. A stale review and a reduction to 79 both fail without a stock change.
+- The standalone demo command verified the persisted winner in an isolated local session.
 
-From the repository root:
+The local backend uses a lock-protected JSON file. These checks do not prove DynamoDB transaction behavior.
 
-```bash
-python3 backend/local_server.py
-```
+## AWS build
 
-Then open:
-
-```
-http://127.0.0.1:8000
-```
-
-The screen shows a **SIMULATED DATA** label, three collection points, five shelter requests, 230 blankets in stock, and 240 blankets requested. Those numbers describe only the sample fixture.
-
-You can add a collection point or request, edit a request quantity, and reset the local demo data. Local edits are stored in `backend/.local/store.json`.
-
-## Run the smoke flow
-
-In a second terminal:
-
-```bash
-./backend/test-local.sh
-```
-
-The script checks the UI, local health route, sample counts, validation, create/update/readback operations, and reset behavior. It does not deploy or call AWS. **Observed result:** all 15 smoke assertions passed on 2026-12-19.
-
-## AWS status
-
-The SAM template is present, but it has not been built or deployed here. The old scaffold's AWS deployment instructions are not proof of a working cloud API. AWS verification is a later phase after the AWS CLI, SAM CLI, and a configured profile are available.
-
+- `sam validate --lint`: passed; `backend/template.yaml` is a valid SAM template.
+- `sam build`: passed for all six Lambda functions.
+- December 19, 2026 — deployed blanket-run-dev to ap-south-1. All 20 cloud checks passed on simulated data.
+- Ten concurrent claims gave one success and nine conflicts. A consistent DynamoDB read confirmed the sole claimed assignment of 80.
+- North A reduced demand from 90 to 80. Releasing the open 10 once and separately approving the revised allocation covered West while preserving 230 total reservations.
+- Confirmed CloudWatch invocation logs, reseeded and verified the initial proposal in Chromium against API Gateway. No field deliveries were tested.

@@ -2,3 +2,7 @@
 __pycache__/
 .aws-sam/
 samconfig.toml
+.env
+!.env.example
+node_modules/
+frontend/dist/
