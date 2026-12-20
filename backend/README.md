@@ -4,7 +4,7 @@ Blanket Run supports independent drives and a shared simulation. The Delhi direc
 
 ## Independent drives
 
-Open `/#drives` for a fresh workspace, a saved coordinator key or an independent 20-blanket rehearsal. See the [end-to-end recording guide](../docs/recording-run.md). The existing demo remains separate. The new `POST /drives` coordinator API uses the same network restriction as the demo, plus a per-drive key for access to existing drives. A separate HTTPS `GET /trip` page and `POST /trip` command handler support expiring driver and receiving links. Only the local rehearsal backend uses the filesystem. AWS drives use conditional DynamoDB writes.
+Open `/#drives` for a fresh workspace, a saved coordinator key or an independent 20-blanket rehearsal. The existing demo remains separate. The new `POST /drives` coordinator API uses the same network restriction as the demo, plus a per-drive key for access to existing drives. A separate HTTPS `GET /trip` page and `POST /trip` command handler support expiring driver and receiving links. Only the local rehearsal backend uses the filesystem. AWS drives use conditional DynamoDB writes.
 
 ### Automatic Telegram dispatch
 
@@ -102,7 +102,7 @@ The template defines API Gateway, Lambda handlers, and five DynamoDB tables. Rev
 
 The deploy script offers to invoke the seed Lambda directly. Use a fresh demo stack. Cloud seeding overwrites fixture IDs and clears assignments but leaves any extra points and requests you added. The remaining demo routes are unauthenticated. Keep the endpoint private to your test session, use simulated records only and remove the stack after testing.
 
-Open the AWS-backed dashboard at `#overview`. Use [the volunteer walkthrough](../docs/volunteer-delivery.md) to link a Telegram account and claim a load. The ten-name race script is for local rehearsal only.
+Open the AWS-backed dashboard at `#overview`. The ten-name race script is for local rehearsal only.
 
 The SAM functions use the Lambda Python runtime's included boto3 SDK. The requirements file outside the function source directory is not bundled by SAM.
 
@@ -122,7 +122,7 @@ MapLibre loads OpenFreeMap tiles online. Selecting a mapped shelter opens direct
 
 To default a checkout to AWS, set `VITE_API_BASE` to the API Gateway stage URL in ignored `backend/frontend/.env.local` before building. The header checks the actual health response. Use `/?mode=local#dispatch` for an isolated local rehearsal or `/#dispatch` for the configured backend. A local volunteer link only opens on the host machine.
 
-The root opens the landing page. Use `#overview`, `#shelters`, `#dispatch`, `#plan`, `#pickups` and `#activity` to bookmark each task. A shared draft never claims a pickup. See the [judge review and build plan](../docs/product-review.md) and [WhatsApp and Telegram guide](../docs/messaging.md).
+The root opens the landing page. Use `#overview`, `#shelters`, `#dispatch`, `#plan`, `#pickups` and `#activity` to bookmark each task. A shared draft never claims a pickup.
 
 
 ## Rehearse without touching AWS

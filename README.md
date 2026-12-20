@@ -5,7 +5,6 @@
   <p>
     <a href="https://main.d1qij4zbiauvby.amplifyapp.com/"><strong>Live App</strong></a> ·
     <a href="https://main.d1qij4zbiauvby.amplifyapp.com/architecture/"><strong>Interactive Architecture</strong></a> ·
-    <a href="docs/architecture/README.md"><strong>System Design</strong></a> ·
     <a href="backend/README.md"><strong>Backend Docs</strong></a>
   </p>
 </div>
@@ -19,15 +18,7 @@ SevaLink solves one core problem: if a shelter needs **20 blankets** and two vol
 ## Architecture
 
 <p align="center">
-  <a href="docs/architecture/SevaLink-System-Architecture.png">
-    <img src="docs/architecture/SevaLink-System-Architecture.png" alt="SevaLink AWS architecture diagram" width="100%" />
-  </a>
-</p>
-
-<p align="center">
-  <a href="docs/architecture/SevaLink-System-Architecture.svg">SVG</a> ·
-  <a href="docs/architecture/SevaLink-System-Architecture.drawio">draw.io</a> ·
-  <a href="docs/architecture/SevaLink-AWS.pdf">PDF</a>
+  <img src="assets/architecture.png" alt="SevaLink AWS architecture diagram" width="100%" />
 </p>
 
 - **Frontend:** React 19, Vite, Tailwind CSS v4, Radix UI, MapLibre GL (OpenFreeMap) & Leaflet fallback, hosted on **AWS Amplify**.
@@ -59,4 +50,4 @@ Open **http://127.0.0.1:8000**. For hot-reload during frontend work, run `npm ru
 (cd backend && node --test test_trip.mjs frontend/src/*.test.js)
 ```
 
-For simulated AWS/Telegram tests (`moto`), deploy steps, and Amplify packaging, see [backend/README.md](backend/README.md) and [docs/architecture/README.md](docs/architecture/README.md).
+For simulated AWS/Telegram tests (`moto`), deploy steps, and Amplify packaging, see [backend/README.md](backend/README.md).

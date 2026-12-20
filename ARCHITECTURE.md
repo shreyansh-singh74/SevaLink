@@ -1,6 +1,6 @@
 # SevaLink architecture
 
-[Current deployed system, recording script and architecture diagram](docs/architecture/README.md) · [Interactive walkthrough](https://main.d1qij4zbiauvby.amplifyapp.com/architecture/)
+[Interactive walkthrough](https://main.d1qij4zbiauvby.amplifyapp.com/architecture/)
 
 The sections below preserve the earlier Blanket Run prototype design. The deployed independent-drive workflow uses Telegram.
 
