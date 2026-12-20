@@ -40,6 +40,13 @@ def main():
     with patch.object(test_local, "call", invoke), patch.object(test_cloud, "call", invoke), \
             patch.object(sys, "argv", ["test_cloud.py", "mock"]):
         test_cloud.main()
+    _, row = invoke("", "/shelter-requests", "POST", dict(name="Removal test", location="Gate",
+        priority="HIGH", quantity=10, latitude=28.6, longitude=77.1))
+    path = "/shelter-requests/" + row["id"]
+    assert invoke("",path,"PUT",dict(archived=True,expectedVersion=1))[1]["status"] == "ARCHIVED"
+    assert invoke("",path,"PUT",dict(archived=False,expectedVersion=1))[0] == 409
+    assert invoke("",path,"PUT",dict(quantity=4,expectedVersion=2))[0] == 400
+    assert invoke("",path,"PUT",dict(archived=False,expectedVersion=2))[1]["status"] == "PENDING"
 
 
 if __name__ == "__main__":

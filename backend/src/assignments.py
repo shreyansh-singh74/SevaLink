@@ -165,7 +165,14 @@ def _build_approval_transaction(key, canonical, points, requests):
         allocations_by_point[point_id] = allocations_by_point.get(point_id, 0) + quantity
         allocations_by_request[request_id] = allocations_by_request.get(request_id, 0) + quantity
 
+        request = request_by_id[request_id]
+        if quantity < request.get("minimumLoad", 1):
+            raise RequestError(f"{request['name']} needs a larger load. Review stock before approval.")
+        if request.get("receivingUntil") and datetime.fromisoformat(request["receivingUntil"]) <= datetime.now(timezone.utc):
+            raise RequestError(f"Receiving window for {request['name']} has closed.")
         approved_rows.append({
+            **{k: request_by_id[request_id][k] for k in ("receivingUntil","minimumLoad","confirmedAt","confirmedBy")
+               if k in request_by_id[request_id]},
             "id": f"as-{uuid.uuid4().hex[:20]}",
             "collectionPointId": point_id,
             "collectionPointName": proposed["collectionPointName"],
@@ -400,14 +407,61 @@ def _approve(event, body):
         raise
 
 
+def _update_window(request, opened, body):
+    """Update only unclaimed loads. A claim racing this review aborts the whole edit."""
+    from shelter_requests import InputError, validate_terms
+    if body.get("expectedVersion") != request["version"]:
+        raise ChangeConflict("Request changed. Review again.")
+    fields = {"quantity": int(request["quantity"])}
+    try:
+        validate_terms(fields, body)
+    except InputError as error:
+        raise RequestError(str(error)) from error
+    del fields["quantity"]
+    if not fields:
+        raise RequestError("Provide new receiving details.")
+    if any(row["quantity"] < fields.get("minimumLoad", 1) for row in opened):
+        raise RequestError("An existing open pickup is smaller than the minimum.")
+    operations = []
+    for table, row in [(shelter_requests_table, request)] + [(assignments_table, r) for r in opened]:
+        names = {"#v":"version", **{"#"+k:k for k in fields}}
+        values = {":old":row["version"], ":new":row["version"]+1, **{":"+k:v for k,v in fields.items()}}
+        condition = "#v = :old"
+        if table is assignments_table:
+            names["#s"] = "status"
+            values[":open"] = "OPEN"
+            condition += " AND #s = :open"
+        operations.append({"Update": {
+            "TableName":table.name, "Key":{"id":row["id"]},
+            "UpdateExpression":"SET #v = :new, " + ", ".join(f"#{k} = :{k}" for k in fields),
+            "ConditionExpression":condition, "ExpressionAttributeNames":names,
+            "ExpressionAttributeValues":values,
+        }})
+    if len(operations) > 100:
+        raise RequestError("Too many open pickups for a single edit.")
+    try:
+        client.transact_write_items(TransactItems=operations)
+    except (client.exceptions.TransactionCanceledException, client.exceptions.TransactionConflictException):
+        raise ChangeConflict("Pickup changed. Check again.")
+    return _response(200, {"updatedOffers":len(opened)})
+
+
 def _replan(event, body):
     request_id = _required_text(event.get("pathParameters") or {}, "id")
     request = next((row for row in _scan_all(shelter_requests_table)
                     if row["id"] == request_id), None)
     if request is None:
         return _response(404, {"error": "Shelter request not found"})
+    rows = _scan_all(assignments_table)
+    open_rows = [r for r in rows if r.get("shelterRequestId") == request_id and r.get("status") == "OPEN"]
+    versions = body.pop("openVersions", None)
+    if versions is not None or os.getenv("VERIFIED_CLAIMS_ONLY") == "true" or body.get("updateWindow"):
+        if versions != {r["id"]: r["version"] for r in open_rows}:
+            raise ChangeConflict("Pickup quantities changed. Review the remaining loads again.")
+    if body.get("updateWindow") is True:
+        return _update_window(request, open_rows, body)
     try:
-        updated, opened = prepare_change(request, _scan_all(assignments_table), body)
+        updated, opened = prepare_change(request, rows, body)
     except ChangeConflict:
         raise
     except ValueError as error:
@@ -518,9 +572,45 @@ def _claim(event, body):
         raise
 
 
+def _reopen(event, body):
+    """Return a legacy name-only reservation to the verified volunteer queue."""
+    assignment_id = _required_text(event.get("pathParameters") or {}, "id")
+    version = body.get("expectedVersion")
+    if type(version) is not int or not 1 <= version <= 2**53 - 1:
+        raise RequestError("'expectedVersion' must be a positive integer")
+    try:
+        result = assignments_table.update_item(
+            Key={"id": assignment_id},
+            UpdateExpression=(
+                "SET #status = :open, #version = :next, reopenedAt = :now "
+                "REMOVE volunteerName, claimedAt"
+            ),
+            ConditionExpression=(
+                "#status = :claimed AND #version = :expected "
+                "AND attribute_exists(volunteerName) AND attribute_not_exists(volunteerId) "
+                "AND attribute_not_exists(pickedUpAt) AND attribute_not_exists(deliveredAt)"
+            ),
+            ExpressionAttributeNames={"#status": "status", "#version": "version"},
+            ExpressionAttributeValues={
+                ":claimed": "CLAIMED", ":open": "OPEN", ":expected": version,
+                ":next": version + 1, ":now": datetime.now(timezone.utc).isoformat(),
+            },
+            ReturnValues="ALL_NEW",
+        )
+    except client.exceptions.ConditionalCheckFailedException:
+        return _response(409, {
+            "error": "Only unchanged name-only claims can be reopened. Refresh the pickup list.",
+            "code": "REOPEN_CONFLICT",
+        })
+    return _response(200, result["Attributes"])
+
+
 def _list_assignments():
     rows = _scan_all(assignments_table)
     rows = [row for row in rows if row.get("recordType") != "IDEMPOTENCY"]
+    for row in rows:
+        for field in ("receiptDigest", "receiptExpiry", "lastBotUpdate"):
+            row.pop(field, None)
     rows.sort(key=lambda row: (str(row.get("createdAt", "")), str(row.get("id", ""))))
     return _response(200, {"assignments": rows, "dataOrigin": "SIMULATED"})
 
@@ -541,7 +631,11 @@ def handler(event, context):
             return _approve(event, body)
         if path.endswith("/replan"):
             return _replan(event, body)
+        if path.endswith("/reopen"):
+            return _reopen(event, body)
         if path.endswith("/claim"):
+            if os.getenv("VERIFIED_CLAIMS_ONLY") == "true":
+                return _response(403, {"error": "Use your linked Telegram account to claim this pickup."})
             return _claim(event, body)
         return _response(404, {"error": "Route not found"})
     except ChangeConflict as error:

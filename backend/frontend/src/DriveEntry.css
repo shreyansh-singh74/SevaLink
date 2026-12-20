@@ -1,0 +1,18 @@
+.drive-entry { min-width:0; }
+.drive-entry h2 { margin:0 0 12px; }
+.drive-entry p { font-size:14px; line-height:1.5; color:#485875; }
+.drive-entry .entry-columns {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));
+  gap:14px;
+  margin-block:16px;
+}
+.drive-entry .field { font-size:14px; font-weight:600; min-width:0; align-content:start; gap:6px; }
+.drive-entry .field :is(input,select) { font-size:16px; min-width:0; max-width:100%; font-weight:400; }
+.drive-entry .entry-actions { display:flex; align-items:center; justify-content:flex-end; gap:10px; flex-wrap:wrap; }
+.drive-entry [role=alert] { color:#923320; }
+
+.drive-entry .entry-options { border-block:1px solid var(--line); padding:14px 0; margin-bottom:16px; }
+.drive-entry .entry-options summary { margin:0; font-size:14px; }
+.drive-entry .entry-pin { display:grid; align-content:center; gap:4px; overflow-wrap:anywhere; }
+.drive-entry .entry-pin span { font-size:14px; color:#485875; }

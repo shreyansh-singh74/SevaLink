@@ -1,14 +1,23 @@
+import { Overview, Activity, RequestFields } from './Operations';
+import Home from './Home';
+import DriveApp from './DriveApp';
+import { useRef } from 'react';
+
+import ShelterMap from './ShelterMap';
+import SharePickup from './SharePickup';
 import RequestReview from './RequestReview';
 import { useEffect, useMemo, useState } from 'react';
 
-const API_BASE = (
+const params = new URLSearchParams(window.location.search);
+const API_BASE = params.get('mode') === 'local' ? '' : (
   window.BLANKET_RUN_API_BASE
-  || new URLSearchParams(window.location.search).get('api')
-  || ''
+  || params.get('api')
+  || import.meta.env.VITE_API_BASE || ''
 ).replace(/\/$/, '');
 
-const pickupId = new URLSearchParams(window.location.search).get('pickup');
+const pickupId = params.get('pickup');
 function pickupLink(id) {
+  if (API_BASE) return 'https://t.me/BlanketRunIndiaBot?start=' + encodeURIComponent(id);
   const url = new URL(window.location.href);
   url.searchParams.set('pickup', id);
   url.hash = '';
@@ -67,16 +76,225 @@ function Metric({ label, value, note }) {
   );
 }
 
+const pickupLabels = {
+  ALL: 'All', OPEN: 'Open', CLAIMED: 'Claimed', PICKED_UP: 'In transit',
+  DELIVERED: 'Delivered', CANCELLED: 'Cancelled',
+};
+
+const timeInDelhi = new Intl.DateTimeFormat('en-IN', {
+  timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric',
+  hour: '2-digit', minute: '2-digit', second: '2-digit',
+});
+
+function VolunteerInvite() {
+  const [copyStatus, setCopyStatus] = useState('');
+  const [invite, setInvite] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!invite) return;
+    const timer = window.setTimeout(() => {
+      setInvite(null);
+      setError('The invitation expired. Create another if needed.');
+    }, Math.max(0, invite.expiresAt * 1000 - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [invite]);
+
+  async function createInvite() {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    setCopyStatus('');
+    try {
+      const response = await api('/volunteer-invites', { method: 'POST', body: '{}' });
+      if (!response.code || !response.volunteerId || !Number.isFinite(response.expiresAt)) {
+        throw new Error('Could not read the volunteer invitation.');
+      }
+      setInvite(response);
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const privateLink = invite && 'https://t.me/BlanketRunIndiaBot?start=' + encodeURIComponent(invite.code);
+  async function copyInvitation() {
+    try {
+      await navigator.clipboard.writeText(privateLink);
+      setCopyStatus('copied');
+    } catch {
+      setCopyStatus('manual');
+    }
+  }
+  return <div className="review-summary">
+    {invite ? <>
+      <strong>Volunteer ID · {invite.volunteerId}</strong>
+      <p>Send the private link to one volunteer. They open it in Telegram and tap Start. Keep it out of group chats and recordings.</p>
+      <button className="button secondary" type="button" onClick={copyInvitation}>Copy private invitation</button>
+      <span role="status">{copyStatus === 'copied' && ' Invitation copied.'}</span>
+      {copyStatus === 'manual' && <label className="field">Copy this link<input readOnly value={privateLink} onFocus={e => e.target.select()} /></label>}
+      <details><summary>Use a code instead</summary>
+        Send this command privately to <a href="https://t.me/BlanketRunIndiaBot" target="_blank" rel="noreferrer">@BlanketRunIndiaBot</a>
+        <p><code style={{ userSelect:'all', overflowWrap:'anywhere' }}>/start {invite.code}</code></p>
+      </details>
+      <p>Valid for 15 minutes, until {timeInDelhi.format(new Date(invite.expiresAt * 1000))} IST. Clearing hides the code without revoking it.</p>
+      <button type="button" className="button secondary" onClick={() => setInvite(null)}>Clear code</button>
+    </> : <button type="button" className="button primary" onClick={createInvite} disabled={busy}>
+      {busy ? 'Creating invitation…' : 'Invite volunteer'}
+    </button>}
+    {error && <p role="alert">{error}</p>}
+  </div>;
+}
+
+function PickupHistory({ item }) {
+  const events = [
+    ['Claimed', item.claimedAt],
+    ['Collected', item.pickedUpAt],
+    ['Reported delivered', item.deliveredAt],
+  ].filter(([, date]) => date && Number.isFinite(Date.parse(date)));
+  return <>
+    {(item.volunteerId || item.volunteerName) && <span>
+      Volunteer · {[...new Set([item.volunteerName, item.volunteerId].filter(Boolean))].join(' · ')}
+    </span>}
+    {item.problem && item.status !== 'DELIVERED' && <strong role="status">{item.problem}</strong>}
+    {item.receivingUntil && ['OPEN','CLAIMED','PICKED_UP'].includes(item.status) && <span>Receive by {timeInDelhi.format(new Date(item.receivingUntil))} IST</span>}
+    {item.expectedArrival && ['CLAIMED','PICKED_UP'].includes(item.status) && <span>Expected arrival {timeInDelhi.format(new Date(item.expectedArrival))} IST</span>}
+    {events.length > 0 && <ol className="pickup-history" aria-label="Pickup history">
+      {events.map(([label, date]) => <li key={label}>
+        <strong>{label}</strong>
+        <time dateTime={date}>{timeInDelhi.format(new Date(date))} IST</time>
+      </li>)}
+    </ol>}
+    {item.status === 'DELIVERED' && <span>{item.receiptAt ? item.receivedQuantity + ' received · ' + (item.quantity-item.receivedQuantity) + ' outstanding' : 'Awaiting shelter receipt.'}</span>}
+  </>;
+}
+
+const pages = { home:'Home', overview:'Overview', shelters:'City map', dispatch:'Stock & requests', plan:'Allocation', pickups:'Pickups', activity:'Activity' };
+function currentPage() {
+  const key = window.location.hash.slice(1);
+  return pickupId ? 'volunteer' : Object.hasOwn(pages, key) ? key : 'home';
+}
+
+function StockEditor({ point, onSave, close }) {
+  const ref = useRef(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const current = Number(point.usableInventory ?? point.inventory);
+  const [amount, setAmount] = useState(String(current));
+  useEffect(() => { ref.current.showModal(); }, []);
+  return <dialog ref={ref} aria-labelledby="stock-title" onCancel={e => busy ? e.preventDefault() : close()}>
+    <form onSubmit={async e => {
+      e.preventDefault();
+      setBusy(true);
+      try { await onSave(point, Number(amount)); close(); }
+      catch (err) { setError(err.message); setBusy(false); }
+    }}>
+      <h2 id="stock-title">{point.name}</h2>
+      <label className="field">Usable blankets available<input autoFocus required min="0" type="number" value={amount} onChange={e => setAmount(e.target.value)} /></label>
+      <p className="review-summary">{current} available now. {amount && Number(amount) - current} change to available stock. Existing reservations stay in place.</p>
+      {error && <p role="alert">{error}</p>}
+      <div className="approval-row"><button type="button" className="button secondary" disabled={busy} onClick={close}>Cancel</button>
+      <button className="button primary" disabled={busy || Number(amount) === current}>Save stock</button></div>
+    </form>
+  </dialog>;
+}
+
 function App() {
+  const [own,setOwn]=useState(location.hash==='#drives');
+  useEffect(()=>{
+    const route=()=>{setOwn(location.hash==='#drives');window.scrollTo(0,0);};
+    window.addEventListener('hashchange',route);
+    return ()=>window.removeEventListener('hashchange',route);
+  },[]);
+  if (own) return <DriveApp/>;
+  if (import.meta.env.VITE_PUBLIC_SITE === 'true') return <main className="shell">
+    <header className="topbar">
+      <a className="brand" href="#home">SevaLink</a>
+      <a href="#drives" className="button primary">My drives</a>
+    </header>
+    <Home/>
+  </main>;
+  return <DemoApp/>;
+}
+
+function DemoApp() {
+  const [page, setPage] = useState(currentPage);
+  const [reason, setReason] = useState('');
+  const [receiptBase, setReceiptBase] = useState('');
+  const [focusTask, setFocusTask] = useState('');
+  const [lastCheck, setLastCheck] = useState(null);
+  const [mode, setMode] = useState('');
+  const [stockEdit, setStockEdit] = useState(null);
+  const [filter, setFilter] = useState('ALL');
+  const [mapFocus,setMapFocus] = useState(null);
+  const [mapDraft, setMapDraft] = useState(null);
+  const [entry, setEntry] = useState('');
+  useEffect(() => {
+    function changePage() {
+      const next = currentPage();
+      setPage(next);
+      if (next !== 'shelters') setMapFocus(null);
+      if (next !== 'dispatch') {
+        setEntry('');
+        setMapDraft(null);
+      }
+      setReview(null);
+      setStockEdit(null);
+      window.scrollTo(0, 0);
+    }
+    window.addEventListener('hashchange', changePage);
+    return () => window.removeEventListener('hashchange', changePage);
+  }, []);
+  useEffect(() => {
+    document.title = (pages[page] || 'Volunteer pickup') + ' · SevaLink';
+    if (page === 'dispatch' && entry) document.getElementById(entry === 'request' ? (mapDraft?.name ? 'requestQuantity' : 'requestName') : 'pointName')?.focus();
+    else document.getElementById('workspace')?.focus({preventScroll: true});
+  }, [page, entry, mapDraft]);
+
+  function startMapEntry(kind, location) {
+    // An empty draft represents manual entry launched from the map.
+    setMapDraft(location || {});
+    setEntry(kind);
+    window.location.hash = 'dispatch';
+  }
+
+  function finishEntry() {
+    setEntry('');
+    setMapDraft(null);
+    if (mapDraft && currentPage() === 'dispatch') window.location.hash = 'shelters';
+  }
+
+  const draftName = [mapDraft?.id, mapDraft?.name].filter(Boolean).join(' · ').slice(0, 80);
+  const draftArea = (mapDraft?.address || mapDraft?.name || '').slice(0, 120);
+
   const [review, setReview] = useState(null);
   const [changeResult, setChangeResult] = useState('');
   const [claimResult, setClaimResult] = useState(null);
   const [points, setPoints] = useState([]);
-  const [requests, setRequests] = useState([]);
+  const [records, setRequests] = useState([]);
+  const requests = useMemo(() => records.filter(row => row.status !== 'ARCHIVED'), [records]);
+  async function archiveShelter(row, archived) {
+    try {
+      const saved = await api('/shelter-requests/' + encodeURIComponent(row.id), {
+        method:'PUT', body:JSON.stringify({expectedVersion:row.version, archived})
+      });
+      setRequests(rows => rows.map(r => r.id === row.id ? saved : r));
+      invalidateProposal('Shelters changed. Generate a fresh plan.');
+      return true;
+    } catch (error) {
+      if (error.status === 409) await refreshData();
+      setNotice({message:error.message, error:true});
+      return false;
+    }
+  }
   const [assignments, setAssignments] = useState([]);
   const [connected, setConnected] = useState(false);
   const [loading, setLoading] = useState(true);
   const [dataError, setDataError] = useState('');
+  const refreshSequence = useRef(0);
+  const [refreshFailed, setRefreshFailed] = useState(false);
   const [assignmentLoading, setAssignmentLoading] = useState(true);
   const [assignmentError, setAssignmentError] = useState('');
   const [proposal, setProposal] = useState(null);
@@ -123,10 +341,12 @@ function App() {
     setLoading(true);
     setDataError('');
     try {
-      const [pointData, requestData] = await Promise.all([
+      const [pointData, requestData, health] = await Promise.all([
         api('/collection-points'),
-        api('/shelter-requests'),
+        api('/shelter-requests'), api('/health'),
       ]);
+      setMode(health.mode);
+      setReceiptBase(health.receiptBase);
       setPoints(pointData.collectionPoints || []);
       setRequests(requestData.shelterRequests || []);
       setConnected(true);
@@ -139,18 +359,42 @@ function App() {
     }
   }
 
-  async function refreshAssignments() {
-    setAssignmentLoading(true);
-    setAssignmentError('');
+  useEffect(() => {
+    if (!['pickups','overview','activity','dispatch','shelters'].includes(page) || assignmentLoading) return;
+    let pending = false;
+    const timer = window.setInterval(async () => {
+      if (pending || document.hidden || review) return;
+      pending = true;
+      try { await refreshAssignments({ background: true }); }
+      finally { pending = false; }
+    }, 12000);
+    return () => window.clearInterval(timer);
+  }, [page, assignmentLoading, review]);
+
+  async function refreshAssignments({ background = false } = {}) {
+    const sequence = ++refreshSequence.current;
+    if (!background) {
+      setAssignmentLoading(true);
+      setAssignmentError('');
+    }
     try {
       const result = await api('/assignments');
+      if (sequence !== refreshSequence.current) return false;
+      setLastCheck(new Date());
+      setRefreshFailed(false);
+      setAssignmentError('');
       setAssignments(Array.isArray(result) ? result : result.assignments || []);
       return true;
     } catch (error) {
+      if (sequence !== refreshSequence.current) return false;
+      if (background) {
+        setRefreshFailed(true);
+        return false;
+      }
       setAssignmentError(error.message);
       setAssignments([]);
     } finally {
-      setAssignmentLoading(false);
+      if (!background && sequence === refreshSequence.current) setAssignmentLoading(false);
     }
   }
 
@@ -170,7 +414,7 @@ function App() {
     const form = new FormData(element);
     setPointBusy(true);
     try {
-      await api('/collection-points', {
+      const created = await api('/collection-points', {
         method: 'POST',
         body: JSON.stringify({
           name: form.get('name'),
@@ -181,6 +425,11 @@ function App() {
         }),
       });
       element.reset();
+      if (mapDraft && created?.id) {
+        setMapFocus('point/'+created.id);
+        setPoints(rows=>[...rows,created]);
+      }
+      finishEntry();
       invalidateProposal('Collection point added. Generate a fresh plan to include it.');
       await refreshData();
     } catch (error) {
@@ -196,18 +445,27 @@ function App() {
     const form = new FormData(element);
     setRequestBusy(true);
     try {
-      await api('/shelter-requests', {
+      const created = await api('/shelter-requests', {
         method: 'POST',
         body: JSON.stringify({
           name: form.get('name'),
           location: form.get('location'),
           quantity: Number(form.get('quantity')),
           priority: form.get('priority'),
+          ...(form.has('minimumLoad') && { minimumLoad: Number(form.get('minimumLoad')) }),
+          ...(form.get('confirmedBy')?.trim() && { confirmedBy: form.get('confirmedBy').trim() }),
+          ...Object.fromEntries(['receivingUntil','confirmedAt'].filter(k => form.get(k))
+            .map(k => [k, new Date(form.get(k) + '+05:30').toISOString()])),
           latitude: Number(form.get('latitude')),
           longitude: Number(form.get('longitude')),
         }),
       });
       element.reset();
+      if (mapDraft && created?.id) {
+        setMapFocus('request/'+created.id);
+        setRequests(rows=>[...rows,created]);
+      }
+      finishEntry();
       invalidateProposal('Request added. Generate a fresh plan to include it.');
       await refreshData();
     } catch (error) {
@@ -217,39 +475,36 @@ function App() {
     }
   }
 
-  async function editPoint(point) {
-    const current = Number(point.usableInventory ?? point.inventory ?? 0);
-    const entered = window.prompt(`New usable blanket count for ${point.name}:`, String(current));
-    if (entered === null) return;
-    const inventory = Number(entered);
-    if (!Number.isInteger(inventory) || inventory < 0) {
-      setNotice({ message: 'Enter a whole number of zero or more.', error: true });
-      return;
-    }
+  async function editPoint(point, inventory) {
     try {
       await api(`/collection-points/${encodeURIComponent(point.id)}`, {
-        method: 'PUT',
-        body: JSON.stringify({ inventory }),
+        method:'PUT', body: JSON.stringify({inventory, expectedVersion:point.version}),
       });
-      invalidateProposal('Stock updated. Generate a fresh plan to include it.');
+      invalidateProposal('Stock changed. Generate a fresh plan.');
       await refreshData();
     } catch (error) {
-      setNotice({ message: error.message, error: true });
+      if (error.status === 409) await refreshData();
+      throw error;
     }
   }
 
-  async function saveRequest(request, quantity, openAssignmentIds) {
+  async function saveRequest(request, quantity, openAssignmentIds, terms) {
+    const openVersions = Object.fromEntries(assignments.filter(a => a.status === 'OPEN' && a.shelterRequestId === request.id)
+      .map(a => [a.id, a.version]));
     const path = `/shelter-requests/${encodeURIComponent(request.id)}`;
     try {
-      const result = openAssignmentIds
+      const result = openAssignmentIds || terms
         ? await api(`${path}/replan`, {
           method: 'POST',
-          body: JSON.stringify({ quantity, expectedVersion: request.version, openAssignmentIds }),
+          body: JSON.stringify({
+            expectedVersion: request.version, ...(mode === 'aws' && {openVersions}),
+            ...(terms ? {updateWindow:true, ...terms} : {quantity, openAssignmentIds}),
+          }),
         })
         : await api(path, { method: 'PUT', body: JSON.stringify({ quantity, expectedVersion: request.version }) });
-      setChangeResult(`${request.name} · ${request.quantity} → ${quantity} needed. ` +
+      setChangeResult(terms ? 'Receiving details updated for future and open pickups. Claimed loads were kept unchanged.' : `${request.name} · ${request.quantity} → ${quantity} needed. ` +
         (openAssignmentIds
-          ? `${result.releasedQuantity} released to stock. ${result.protectedQuantity} claimed blankets protected. Generate a new plan to reallocate stock.`
+          ? `${result.releasedQuantity} released to stock. ${result.protectedQuantity} blankets protected. Generate a new plan to reallocate stock.`
           : 'Existing pickups unchanged.'));
     } catch (error) {
       if (error.status !== 409) throw error;
@@ -260,8 +515,21 @@ function App() {
     await Promise.all([refreshData(), refreshAssignments()]);
   }
 
-  async function generateProposal() {
-    document.getElementById('plan').scrollIntoView();
+  async function reopenLegacy(item) {
+    if (!window.confirm('Reopen this name-only claim? The blankets will remain reserved.')) return;
+    try {
+      await api('/assignments/' + encodeURIComponent(item.id) + '/reopen', {
+        method:'POST', body:JSON.stringify({expectedVersion:item.version}),
+      });
+      setFilter('OPEN');
+      await refreshAssignments();
+    } catch (error) { setNotice({ message:error.message, error:true }); }
+  }
+
+  async function generateProposal(urgent = false) {
+    setReason('');
+    window.location.hash = 'plan';
+    setFilter("ALL");
     setProposalBusy(true);
     setProposalError('');
     setProposal(null);
@@ -270,7 +538,7 @@ function App() {
     setProposalKey('');
     setProposalStatus('Reading current stock and requests…');
     try {
-      const result = await api('/allocation-proposals', {
+      const result = await api(urgent === true ? '/emergency-preview' : '/allocation-proposals', {
         method: 'POST',
         body: '{}',
       });
@@ -291,9 +559,9 @@ function App() {
     setProposalError('');
     setProposalStatus('Checking current stock and reserving…');
     try {
-      const result = await api('/allocation-approvals', {
+      const result = await api(emergency ? '/emergency-approvals' : '/allocation-approvals', {
         method: 'POST',
-        body: JSON.stringify({ proposal, idempotencyKey: proposalKey }),
+        body: JSON.stringify({ proposal, idempotencyKey: proposalKey, ...(emergency && {reason:reason.trim()}) }),
       });
       setApprovalDone(true);
       setChangeResult('');
@@ -354,43 +622,126 @@ function App() {
     }
   }
 
-  const visibleAssignments = pickupId ? assignments.filter(item => item.id === pickupId) : assignments;
-  const reserved = requests.reduce((sum, request) => sum + Number(request.allocatedQuantity || 0), 0);
+  useEffect(() => {
+    if (!focusTask || assignmentLoading || !['pickups','activity'].includes(page)) return;
+    const card = document.getElementById('task-' + focusTask);
+    if (card) {
+      card.focus({ preventScroll: true });
+      card.scrollIntoView({ block: 'center' });
+    }
+    setFocusTask('');
+  }, [focusTask, page, assignmentLoading]);
+
+  const visibleAssignments = assignments.filter(item => pickupId ? item.id === pickupId : filter === 'ALL' || item.status === filter);
+  const desk = page === 'dispatch';
+  const accounted = requests.reduce((sum, request) => sum + Number(request.allocatedQuantity || 0), 0);
+  const countStatus = status => assignments.reduce(
+    (total, item) => total + (item.status === status ? Number(item.quantity) : 0), 0);
+  const received = assignments.reduce((n,a) => n + Number(a.receivedQuantity || 0), 0);
+  const reserved = countStatus('OPEN') + countStatus('CLAIMED');
+  const inTransit = countStatus('PICKED_UP');
+  const delivered = countStatus('DELIVERED');
   const proposalAssignments = proposal?.assignments || [];
+  const emergency = Array.isArray(proposal?.releasedIds);
+  const blocked = proposalAssignments.filter(job => {
+    const request = requests.find(r => r.id === job.shelterRequestId);
+    return job.quantity < request?.minimumLoad || Date.parse(request?.receivingUntil) <= Date.now();
+  });
   const proposalUnfilled = proposal?.unfilledRequests || [];
 
   return (
-    <main className={pickupId ? "shell volunteer" : "shell"}>
+    <main className={pickupId ? "shell volunteer" : page === 'shelters' ? "shell map-page" : "shell"}>
       <header className="topbar">
-        <div className="brand">
-          <div className="brand-mark" aria-hidden="true">▧</div>
-          <div><div className="brand-name">Blanket Run</div><div className="brand-sub">Winter relief desk</div></div>
-        </div>
-        <div className="top-actions">
-          <span className="sim-badge">SIMULATED DATA</span>
-          {!pickupId && <span className={`connection ${connected ? '' : 'offline'}`} role="status">{loading ? 'Connecting…' : connected ? 'API connected' : 'API unavailable'}</span>}
-          {!API_BASE && !pickupId && <button className="button secondary" type="button" onClick={resetDemo}>Reset demo</button>}
-        </div>
+        <a className="brand" href={pickupId ? '?' : '#home'}>SevaLink</a>
+        {!pickupId && page !== 'home' && <a className="text-button" href="#drives">My drives</a>}
+        {!pickupId && page === 'home' && <>
+          <a href="#drives" className="button primary">My drives</a>
+        </>}
+        {!pickupId && page !== 'home' && <nav className="work-nav" aria-label="Main">{Object.entries(pages).map(([key,label]) =>
+          <a key={key} aria-current={page === key ? 'page' : undefined} href={'#'+key}>{label}</a>)}</nav>}
+        {!pickupId && page !== 'home' && <span className={`connection ${connected ? '' : 'offline'}`} role="status">{loading ? 'Connecting…' : connected ? (mode === 'aws' ? 'AWS demo' : 'Local storage') : 'API unavailable'}</span>}
       </header>
-
-      {!pickupId && <>
+      <div id="workspace" tabIndex={-1}>
+      {page === 'home' && <Home />}
+      {page === 'shelters' && <ShelterMap initialNode={mapFocus} points={points} requests={requests} assignments={assignments}
+        archived={records.filter(row => row.status === 'ARCHIVED')}
+        onRemove={row=>archiveShelter(row,true)} onRestore={row=>archiveShelter(row,false)}
+        connected={connected} onAdd={startMapEntry} onSelectShelter={shelter => startMapEntry('request', shelter)} />}
+      {!['home','shelters'].includes(page) && <div className="workspace-note">
+        <span>Shared Delhi demo · Simulated records · <a href="#drives">Run your own drive</a>{lastCheck && <> · Pickups checked {timeInDelhi.format(lastCheck)} IST</>}</span>
+        {!pickupId && <button className="text-button" onClick={() => {refreshData();refreshAssignments();}}>Refresh data</button>}
+        {!API_BASE && desk && <button className="text-button" onClick={resetDemo}>Reset demo</button>}
+      </div>}
+      {dataError && !['home','shelters'].includes(page) && <p role="alert">Could not load the drive. Check the API connection and refresh.</p>}
+      {['overview','activity','dispatch','shelters'].includes(page) && (refreshFailed || assignmentError) && <p role="alert">Pickup data unavailable or out of date. Refresh before dispatch.</p>}
+      {page === 'overview' && !dataError && !assignmentError && <Overview onSelect={id => {setFilter('ALL'); setFocusTask(id);}} points={points} requests={requests} assignments={assignments} loading={loading || assignmentLoading} />}
+      {page === 'activity' && !assignmentError && <Activity assignments={assignments} loading={loading || assignmentLoading} api={api}
+        cloud={mode === 'aws'} receiptBase={receiptBase} onRefresh={() => Promise.all([refreshData(), refreshAssignments()])} />}
+      {desk && !entry && <>
       <section className="intro">
         <div>
           <p className="eyebrow">Coordinator desk · Delhi demo</p>
-          <h1>{loading || dataError ? 'Winter blanket drive' : demandGap ? `${formatCount(demandGap)} blankets short` : openDemand ? 'Enough stock for every request' : 'All requests covered'}</h1>
-          <p className="intro-copy">{openCritical ? `${openCritical} critical ${openCritical === 1 ? 'request needs' : 'requests need'} stock first.` : 'Review requests and reserved pickups.'} All locations and quantities are simulated.</p>
+          <h1>{loading || dataError ? 'Winter blanket drive' : demandGap ? `${formatCount(demandGap)} blankets short` : openDemand ? 'Enough stock for every request' : requests.length ? 'All requests allocated' : 'Start a blanket drive'}</h1>
+          <p className="intro-copy">{openCritical ? `${openCritical} critical ${openCritical === 1 ? 'request needs' : 'requests need'} stock first.` : 'Review requests and pickup progress.'} </p>
         </div>
-        <button className="button primary" type="button" onClick={generateProposal} disabled={proposalBusy || approvalBusy || loading || !connected}>{proposalBusy ? 'Calculating…' : 'Generate allocation plan →'}</button>
+        <button className="button primary" type="button" onClick={generateProposal} disabled={proposalBusy || approvalBusy || loading || !connected}>{proposalBusy ? 'Calculating…' : 'Generate allocation plan'}</button>
       </section>
       <section className="metrics" aria-label="Drive summary">
         <Metric label="Ready to allocate" value={loading || dataError ? '—' : formatCount(stockTotal)} note="Usable blankets across hubs" />
         <Metric label="Still needed" value={loading || dataError ? '—' : formatCount(openDemand)} note="Blankets yet to be reserved" />
-        <Metric label="Already reserved" value={loading || dataError ? '—' : formatCount(reserved)} note="Open and claimed pickups" />
+        <Metric label="Accounted for" value={loading || dataError ? '—' : formatCount(accounted)} note="Includes reported deliveries" />
         <Metric label="Critical requests" value={loading || dataError ? '—' : formatCount(openCritical)} note="Waiting for stock" />
       </section>
       {changeResult && <div className="change-result" role="status">{changeResult}</div>}
-      {review && <RequestReview request={review} assignments={assignments} onClose={() => setReview(null)} onSave={saveRequest} />}
+      {accounted > 0 && !loading && !dataError && <div className="balance" role="status">
+        {assignmentLoading ? <span>Loading pickup totals…</span>
+          : assignmentError || reserved + inTransit + delivered !== accounted
+            ? <span>Pickup totals are unavailable or out of sync. Refresh data to reconcile.</span>
+            : <>
+              <strong>{formatCount(countStatus('OPEN'))} need drivers</strong>
+              <span>{formatCount(countStatus('CLAIMED'))} claimed</span>
+              <span>{formatCount(inTransit)} in transit</span>
+              <span>{formatCount(delivered)} reported delivered · {formatCount(received)} received</span>
+            </>}
+        <a href="#pickups">Review pickups</a>
+      </div>}
+      {review && <RequestReview cloud={mode === 'aws'} request={review} assignments={assignments} onClose={() => setReview(null)} onSave={saveRequest} />}
 
+      {stockEdit && <StockEditor point={stockEdit} close={() => setStockEdit(null)} onSave={editPoint} />}
+      {!mapDraft && <div className="desk-tools">
+        <button className="button secondary" onClick={() => setEntry('point')}>Add collection point</button>
+        <button className="button secondary" onClick={() => {setMapDraft(null); setEntry('request');}}>Add shelter request</button>
+        <a href="#shelters">Choose from map</a>
+      </div>}
+      </>}
+      {desk && entry && <section className="entry-form" aria-label="Add simulated records">
+        <button type="button" className="text-button" disabled={requestBusy || pointBusy} onClick={finishEntry}>{mapDraft ? 'Cancel and return to map' : 'Cancel entry'}</button>
+        {entry === 'point' ? <article className="panel">
+          <div className="panel-heading"><div><h2>{mapDraft ? 'Add pickup point' : 'Add collection point'}</h2><p>How many blankets are ready for pickup?</p></div></div>
+          <form className="form-grid" onSubmit={handleCreatePoint}>
+            <div className="field"><label htmlFor="pointName">Name</label><input id="pointName" defaultValue={draftName} name="name" required maxLength={80} placeholder="East demo hub" /></div>
+            <div className="field"><label htmlFor="pointInventory">Usable blankets</label><input id="pointInventory" name="inventory" type="number" min="0" step="1" required defaultValue="0" /></div>
+            <div className="field full"><label htmlFor="pointLocation">Building, gate or nearby landmark</label><input id="pointLocation" defaultValue={draftArea} name="location" required maxLength={120} placeholder="Building, street, gate and floor" /></div>
+            <div className="field"><label htmlFor="pointLatitude">Latitude</label><input id="pointLatitude" defaultValue={mapDraft?.latitude ?? ''} name="latitude" type="number" min="-90" max="90" step="any" required placeholder="28.6139" /></div>
+            <div className="field"><label htmlFor="pointLongitude">Longitude</label><input id="pointLongitude" defaultValue={mapDraft?.longitude ?? ''} name="longitude" type="number" min="-180" max="180" step="any" required placeholder="77.2090" /></div>
+            <div className="form-actions"><button className="button primary" type="submit" disabled={pointBusy}>{pointBusy ? 'Adding…' : 'Add point'}</button></div>
+          </form>
+        </article> : <article className="panel">
+          <div className="panel-heading"><div><h2>{mapDraft ? 'Add delivery point' : 'Add shelter request'}</h2><p>How many blankets did the shelter request?</p></div></div>
+          <form className="form-grid" key={mapDraft?.id || "manual"} onSubmit={handleCreateRequest}>
+            {mapDraft?.id && <p className="field full">Directory location only. Confirm current need and receiving hours with the shelter.</p>}
+            <div className="field"><label htmlFor="requestName">Name</label><input id="requestName" defaultValue={draftName} name="name" required maxLength={80} placeholder="South shelter request" /></div>
+            <div className="field"><label htmlFor="requestQuantity">Blankets requested</label><input id="requestQuantity" name="quantity" type="number" min="1" step="1" required placeholder="Enter quantity" /></div>
+            <div className="field full"><label htmlFor="requestLocation">Building, gate or nearby landmark</label><input id="requestLocation" defaultValue={draftArea} name="location" required maxLength={120} placeholder="Building, street, gate and floor" /></div>
+            <div className="field"><label htmlFor="requestPriority">Priority</label><select id="requestPriority" name="priority" defaultValue="MEDIUM"><option>CRITICAL</option><option>HIGH</option><option>MEDIUM</option></select></div>
+            <div className="field"><label htmlFor="requestLatitude">Latitude</label><input id="requestLatitude" defaultValue={mapDraft?.latitude ?? ''} name="latitude" type="number" min="-90" max="90" step="any" required placeholder="28.6139" /></div>
+            <div className="field"><label htmlFor="requestLongitude">Longitude</label><input id="requestLongitude" defaultValue={mapDraft?.longitude ?? ''} name="longitude" type="number" min="-180" max="180" step="any" required placeholder="77.2090" /></div>
+            {mode === 'aws' && <RequestFields />}
+            <div className="form-actions"><button className="button primary" type="submit" disabled={requestBusy}>{requestBusy ? 'Adding…' : 'Add request'}</button></div>
+          </form>
+        </article>}
+      </section>}
+      {desk && !entry && <>
       <section className="data-grid" aria-label="Stock and shelter requests">
         <article className="panel">
           <div className="panel-heading"><div><h2>Collection points</h2><p>Counts are entered as usable blankets.</p></div><span className="count-pill">{points.length} {points.length === 1 ? 'hub' : 'hubs'}</span></div>
@@ -398,17 +749,19 @@ function App() {
             const count = Number(point.usableInventory ?? point.inventory ?? 0);
             return <div className="point-row" key={point.id}>
               <div className="point-copy"><strong>{point.name}</strong><span>{point.location}</span></div>
-              <div className="point-actions"><strong>{formatCount(count)}<small>blankets</small></strong><button className="text-button" type="button" onClick={() => editPoint(point)}>Edit stock</button></div>
+              <div className="point-actions"><strong>{formatCount(count)}<small>blankets</small></strong><button className="text-button" type="button" onClick={() => setStockEdit(point)}>Edit stock</button></div>
               <div className="stock-bar" aria-label={`${formatCount(count)} usable blankets`}><span style={{ width: `${Math.max(0, Math.min(100, count / maxStock * 100))}%` }} /></div>
             </div>;
           })}</div> : <div className={`empty-state ${dataError ? 'error-state' : ''}`}>{loading ? 'Loading collection points…' : dataError ? `Could not load collection points: ${dataError}` : 'No collection points yet. Add one below.'}</div>}
         </article>
 
         <article className="panel">
-          <div className="panel-heading"><div><h2>Shelter requests</h2><p>Remaining is original need minus committed quantity. Priority is coordinator-entered, not verified need.</p></div><span className="count-pill">{requests.length} {requests.length === 1 ? 'request' : 'requests'}</span></div>
-          <div className="table-scroll"><table className="request-table"><thead><tr><th>Request</th><th>Priority</th><th>Remaining</th><th>Committed</th><th><span className="sr-only">Actions</span></th></tr></thead>
+          <div className="panel-heading"><div><h2>Shelter requests</h2><p>Accounted quantities include reservations, stock in transit and reported deliveries.</p></div><span className="count-pill">{requests.length} {requests.length === 1 ? 'request' : 'requests'}</span></div>
+          <div className="table-scroll"><table className="request-table"><thead><tr><th>Request</th><th>Priority</th><th>Remaining</th><th>Accounted</th><th><span className="sr-only">Actions</span></th></tr></thead>
             <tbody>{requests.length ? requests.map(request => <tr key={request.id}>
-              <td><strong>{request.name}</strong><span className="table-location">{request.location}</span></td>
+              <td><strong>{request.name}</strong><span className="table-location">{request.location}</span>
+                {request.confirmedAt && <span className="table-location">Confirmed {timeInDelhi.format(new Date(request.confirmedAt))} IST {request.confirmedBy}</span>}
+                {request.receivingUntil && <span className="table-location">Closes {timeInDelhi.format(new Date(request.receivingUntil))} IST</span>}</td>
               <td><Priority value={request.priority} /></td>
               <td><strong>{formatCount(remainingFor(request))}</strong></td>
               <td>{formatCount(request.allocatedQuantity)}</td>
@@ -418,16 +771,35 @@ function App() {
         </article>
       </section>
 
+      </>}
+      {page === 'plan' && <>
       <section id="plan" className="panel allocation-panel" aria-labelledby="allocation-title">
         <div className="panel-heading allocation-heading">
           <div><p className="eyebrow">Coordinator planning</p><h2 id="allocation-title">Propose a blanket run</h2><p>Cover urgent requests first, then minimize the weighted distance within each priority tier.</p></div>
-          <div className="plan-controls"><span className="state-label" role="status">{proposalStatus}</span><button className="button primary" type="button" onClick={generateProposal} disabled={proposalBusy || approvalBusy || loading || !connected}>{proposalBusy ? 'Calculating…' : 'Recalculate plan'}</button></div>
+          <div className="plan-controls"><span className="state-label" role="status">{proposalStatus}</span><button className="button primary" type="button" onClick={generateProposal} disabled={proposalBusy || approvalBusy || loading || !connected}>{proposalBusy ? 'Calculating…' : proposal ? 'Recalculate plan' : 'Generate plan'}</button></div>
         </div>
-        <div className="estimate-note"><strong>Simulated estimate:</strong> the weighted blanket-distance is quantity × straight-line kilometres, measured in blanket-km. It is not road distance or travel time. Review every proposal before coordinating a real delivery.</div>
+        {mode === 'aws' && <div className="review-summary">
+          <button className="button secondary" onClick={() => generateProposal(true)} disabled={proposalBusy || approvalBusy || loading || !connected}>Review urgent changes</button>
+          <p>Compare using free stock with moving lower-priority open pickups. Claimed loads stay with their volunteers.</p>
+        </div>}
+        <details className="estimate-note"><summary>How distance is calculated</summary><strong>Simulated estimate:</strong> the weighted blanket-distance is quantity × straight-line kilometres, measured in blanket-km. It is not road distance or travel time. Review every proposal before coordinating a real delivery.</details>
 
         {proposalBusy && <div className="empty-state" aria-live="polite">Calculating a priority-aware plan from the latest records…</div>}
         {!proposal && !proposalBusy && <div className={`empty-state ${proposalError ? 'error-state' : ''}`} aria-live="polite">{proposalError ? `Allocation unavailable: ${proposalError}` : 'Generate a plan to see how current stock could be shared across shelter requests.'}</div>}
         {proposal && <div className="proposal-results">
+          {emergency && <section className="review-summary">
+            <h3>{proposal.releasedIds.length ? 'Urgent reallocation' : 'No open pickups need to move'}</h3>
+            {proposal.releasedIds.length ? <>
+              <p>{proposal.releasedIds.length} open pickups to replace. Allocated blankets before and after approval</p>
+              {proposal.changes.map(change => <div className="unfilled-row" key={change.shelterRequestId}>
+                <span><Priority value={change.priority} /> {change.shelterName}</span>
+                <strong>{change.before} → {change.after} ({change.after > change.before ? '+' : ''}{change.after-change.before})</strong>
+              </div>)}
+              <label className="field">Reason for moving stock
+                <input value={reason} maxLength={300} onChange={e=>setReason(e.target.value)} required disabled={approvalBusy || approvalDone} /></label>
+            </> : <p>Use Generate plan to allocate any free stock.</p>}
+          </section>}
+          {!approvalDone && blocked.map(job => <p key={job.id} role="alert">{job.shelterName} · Check the minimum load and receiving window before reserving {job.quantity} blankets.</p>)}
           <div className="proposal-metrics">
             <div><span>Usable stock</span><strong>{formatCount(proposal.inputs?.usableStock)}</strong></div>
             <div><span>Requested</span><strong>{formatCount(proposal.inputs?.requested)}</strong></div>
@@ -437,9 +809,9 @@ function App() {
           </div>
           <div className="priority-grid" aria-label="Allocation by priority">{PRIORITIES.map(priority => {
             const totals = proposal.summary?.byPriority?.[priority] || {};
-            return <article className="priority-card" key={priority}><Priority value={priority} /><p>{formatCount(totals.allocated)} / {formatCount(totals.requested)} blankets allocated</p><span>{formatCount(totals.unfilled)} unfilled</span></article>;
+            return <article className="priority-card" key={priority}><Priority value={priority} /><p>{formatCount(totals.allocated)} / {formatCount(totals.requested)} blankets allocated</p><span>{formatCount(totals.unfilled)} unfilled{emergency && <> · {proposal.ordinaryShortfall[priority]} without moving stock</>}</span></article>;
           })}</div>
-          <h3>Proposed pickups and deliveries <span>({proposalAssignments.length})</span></h3>
+          <h3>Proposed pickups <span>({proposalAssignments.length})</span></h3>
           {proposalAssignments.length ? <div className="table-scroll"><table className="allocation-table"><thead><tr><th>Collection point</th><th>Shelter request</th><th>Qty</th><th>Priority</th><th>Approx. distance</th><th>Why this match</th></tr></thead><tbody>
             {proposalAssignments.map(row => <tr key={row.id}>
               <td>{row.collectionPointName}</td><td>{row.shelterName}</td><td><strong>{formatCount(row.quantity)}</strong></td><td><Priority value={row.priority} /></td><td>{formatDistance(row.distanceKm)}</td><td className="reason-cell">{row.reason}</td>
@@ -450,65 +822,49 @@ function App() {
           {proposalUnfilled.length ? <div className="unfilled-list">{proposalUnfilled.map((row, index) => <div className="unfilled-row" key={`${row.shelterRequestId}-${index}`}>
             <span><Priority value={row.priority} /> {row.shelterName}</span><strong>{formatCount(row.quantity)} blankets not covered</strong>
           </div>)}</div> : <p className="quiet-text">Every open request is covered by this proposal.</p>}
-          <p className="proposal-foot">{proposal.algorithm} · Data origin: {proposal.dataOrigin || 'SIMULATED'} · {approvalDone ? 'Approved: stock reserved and pickup assignments opened.' : 'Proposal only: stock has not been reserved.'}</p>
-          <div className="approval-row"><button className="button primary" type="button" onClick={approveProposal} disabled={approvalBusy || approvalDone || proposalAssignments.length === 0}>{approvalBusy ? 'Reserving stock…' : approvalDone ? 'Stock reserved' : 'Approve & reserve stock'}</button>
+          <p className="proposal-foot">{approvalDone ? 'Approved: stock reserved and pickup assignments opened.' : 'Proposal only: stock has not been reserved.'}</p>
+          <div className="approval-row">{approvalDone ? <a className="button primary" href="#pickups">Open pickups</a> : <button className="button primary" type="button" onClick={approveProposal} disabled={approvalBusy || approvalDone || blocked.length > 0 || (emergency && (!reason.trim() || !proposal.releasedIds.length)) || proposalAssignments.length === 0}>{approvalBusy ? 'Reserving stock…' : emergency ? 'Approve urgent changes' : 'Approve & reserve stock'}</button>}
             <span>{approvalMessage || 'Approval reserves the proposed quantities and opens pickup assignments.'}</span></div>
           {proposalError && <p className="inline-error" role="alert">{proposalError}</p>}
         </div>}
       </section>
 
       </>}
-      <section className="panel assignments-panel" aria-labelledby="assignments-title">
-        <div className="panel-heading"><div><h2 id="assignments-title">{pickupId ? 'Your pickup' : 'Pickup assignments'}</h2><p>{pickupId ? 'Check the route and quantity before claiming.' : 'Open a volunteer link to share one pickup.'}</p></div><button className="button secondary" type="button" onClick={refreshAssignments} disabled={assignmentLoading}>Refresh</button></div>
-        {visibleAssignments.some(item => item.status === "OPEN") && <><div className="volunteer-entry"><label htmlFor="volunteerName">Volunteer name <span>(demo-only; there is no login)</span></label><input required id="volunteerName" value={volunteerName} onChange={event => setVolunteerName(event.target.value)} maxLength={80} autoComplete="off" placeholder="e.g. Asha Demo" /></div>
+      {(page === 'pickups' || pickupId) && <section className="panel assignments-panel" aria-labelledby="assignments-title">
+        <div className="panel-heading"><div><h2 id="assignments-title">{pickupId ? 'Your pickup' : 'Pickup assignments'}</h2><p>{pickupId ? 'Check the route and refresh for updates.' : 'This shared demo uses individual invitations. For automatic Telegram dispatch, open My drives and choose Team.'}</p></div><button className="button secondary" type="button" onClick={refreshAssignments} disabled={assignmentLoading}>Refresh</button></div>
+        {!pickupId && connected && mode === 'aws' && <>
+          <a className="button primary" href="#drives">Open My drives for automatic dispatch</a>
+          <details><summary>Individual demo invitation</summary><VolunteerInvite /></details>
+        </>}
+        {!pickupId && refreshFailed && <p role="alert">Automatic refresh failed. Pickup statuses may be out of date.</p>}
+        {!pickupId && <div className="pickup-tabs">{Object.keys(pickupLabels).map(key => <button key={key} aria-pressed={filter===key} onClick={()=>setFilter(key)}>{pickupLabels[key]} · {assignments.filter(item=>key==='ALL'||item.status===key).length}</button>)}</div>}
+        {!API_BASE && visibleAssignments.some(item => item.status === "OPEN") && <><div className="volunteer-entry"><label htmlFor="volunteerName">Volunteer name <span>(demo-only; there is no login)</span></label><input required id="volunteerName" value={volunteerName} onChange={event => setVolunteerName(event.target.value)} maxLength={80} autoComplete="off" placeholder="e.g. Asha Demo" /></div>
         <p className="quiet-text">Use a fictional name for this demo. The first successful claim changes a pickup from OPEN to CLAIMED.</p></>}
         <div className="state-label" role="status">{assignmentLoading ? 'Loading assignments…' : assignmentError ? 'Assignments unavailable' : `${visibleAssignments.length} simulated ${visibleAssignments.length === 1 ? 'pickup' : 'pickups'}`}</div>
         {assignmentError ? <div className="empty-state error-state" role="alert">Could not load assignments: {assignmentError}</div> : assignmentLoading ? <div className="empty-state">Loading simulated pickup assignments…</div> : visibleAssignments.length ? <div className="assignment-list">
           {visibleAssignments.map(item => {
             const status = String(item.status || 'OPEN').toUpperCase();
-            const statusClass = status === 'CLAIMED' ? 'claimed' : status === 'OPEN' ? 'open' : 'other';
-            return <article className="assignment-card" key={item.id}>
+            const active = status === 'OPEN' || status === 'CLAIMED';
+            return <article className="assignment-card" id={'task-' + item.id} tabIndex={-1} key={item.id}>
               <div className="assignment-main">
                 {claimResult?.id === item.id && <strong role="status">{claimResult.message}</strong>}<strong>{item.collectionPointName || 'Collection point'} <span aria-hidden="true">→</span> {item.shelterName || 'Shelter request'}</strong>
-                <span>{formatCount(item.quantity)} blankets · {item.priority || '—'} priority{item.distanceKm == null ? '' : ` · ${formatDistance(item.distanceKm)} straight-line estimate`}</span>
-                {status === 'CLAIMED' && <span>Claimed by {item.volunteerName || 'Demo volunteer'}</span>}
+                {!pickupId && active && <SharePickup item={item} offer={API_BASE && pickupLink(item.id)}
+                  point={points.find(p => p.id === item.collectionPointId)}
+                  destination={requests.find(r => r.id === item.shelterRequestId)} />}
+                <span>#{item.id.slice(-6)} · {formatCount(item.quantity)} blankets · {item.priority || '—'} priority{item.distanceKm == null ? '' : ` · ${formatDistance(item.distanceKm)} straight-line estimate`}</span>
+                <PickupHistory item={item} />
               </div>
               <div className="assignment-actions">
-                {!pickupId && status !== 'CANCELLED' && <a className="text-button" href={pickupLink(item.id)} target="_blank" rel="noopener noreferrer">Volunteer link ↗</a>}<span className={`status-pill ${statusClass}`}>{status}</span>
-                {status === 'OPEN' && <button className="button primary small" type="button" onClick={() => claimAssignment(item)} disabled={claimingId === item.id}>{claimingId === item.id ? 'Claiming…' : 'Claim pickup'}</button>}
+                {((API_BASE && status === 'OPEN') || (!API_BASE && !pickupId && active)) && <a className="text-button" href={pickupLink(item.id)} target="_blank" rel="noopener noreferrer">{API_BASE ? 'Open in Telegram ↗' : 'Volunteer link ↗'}</a>}<span className={`status-pill ${status.toLowerCase()}`}>{pickupLabels[status] || status}</span>
+                {mode === 'aws' && status === 'CLAIMED' && !item.volunteerId && <button className="text-button" onClick={() => reopenLegacy(item)}>Reopen name-only claim</button>}
+                {!API_BASE && status === 'OPEN' && <button className="button primary small" type="button" onClick={() => claimAssignment(item)} disabled={claimingId === item.id}>{claimingId === item.id ? 'Claiming…' : 'Claim pickup'}</button>}
               </div>
             </article>;
           })}
-        </div> : <div className="empty-state">{pickupId ? 'This pickup is unavailable. Contact your coordinator.' : 'No pickups yet. Generate and approve an allocation plan to reserve stock and open pickups.'}</div>}
-      </section>
-
-      {!pickupId && <section className="forms-grid" aria-label="Add simulated records">
-        <article className="panel">
-          <div className="panel-heading"><div><h2>Add collection point</h2><p>Add a simulated usable-stock location.</p></div></div>
-          <form className="form-grid" onSubmit={handleCreatePoint}>
-            <div className="field"><label htmlFor="pointName">Name</label><input id="pointName" name="name" required maxLength={80} placeholder="East demo hub" /></div>
-            <div className="field"><label htmlFor="pointInventory">Usable blankets</label><input id="pointInventory" name="inventory" type="number" min="0" step="1" required defaultValue="0" /></div>
-            <div className="field full"><label htmlFor="pointLocation">Approximate area</label><input id="pointLocation" name="location" required maxLength={120} placeholder="East Delhi area · simulated" /></div>
-            <div className="field"><label htmlFor="pointLatitude">Approximate demo latitude</label><input id="pointLatitude" name="latitude" type="number" min="-90" max="90" step="any" required placeholder="28.6139" /></div>
-            <div className="field"><label htmlFor="pointLongitude">Approximate demo longitude</label><input id="pointLongitude" name="longitude" type="number" min="-180" max="180" step="any" required placeholder="77.2090" /></div>
-            <div className="form-actions"><button className="button primary" type="submit" disabled={pointBusy}>{pointBusy ? 'Adding…' : 'Add point'}</button></div>
-          </form>
-        </article>
-        <article className="panel">
-          <div className="panel-heading"><div><h2>Add shelter request</h2><p>Add a simulated request for blankets.</p></div></div>
-          <form className="form-grid" onSubmit={handleCreateRequest}>
-            <div className="field"><label htmlFor="requestName">Name</label><input id="requestName" name="name" required maxLength={80} placeholder="South shelter request" /></div>
-            <div className="field"><label htmlFor="requestQuantity">Blankets requested</label><input id="requestQuantity" name="quantity" type="number" min="1" step="1" required defaultValue="10" /></div>
-            <div className="field full"><label htmlFor="requestLocation">Approximate area</label><input id="requestLocation" name="location" required maxLength={120} placeholder="South Delhi area · simulated" /></div>
-            <div className="field"><label htmlFor="requestPriority">Priority</label><select id="requestPriority" name="priority" defaultValue="MEDIUM"><option>CRITICAL</option><option>HIGH</option><option>MEDIUM</option></select></div>
-            <div className="field"><label htmlFor="requestLatitude">Approximate demo latitude</label><input id="requestLatitude" name="latitude" type="number" min="-90" max="90" step="any" required placeholder="28.6139" /></div>
-            <div className="field"><label htmlFor="requestLongitude">Approximate demo longitude</label><input id="requestLongitude" name="longitude" type="number" min="-180" max="180" step="any" required placeholder="77.2090" /></div>
-            <div className="form-actions"><button className="button primary" type="submit" disabled={requestBusy}>{requestBusy ? 'Adding…' : 'Add request'}</button></div>
-          </form>
-        </article>
+        </div> : <div className="empty-state">{pickupId ? 'This pickup is unavailable. Contact your coordinator.' : filter === 'ALL' ? <a href="#plan">Generate and approve a plan to open pickups</a> : 'No pickups with this status.'}</div>}
       </section>}
-
-      <footer className="page-foot">Demo only · All records are simulated</footer>
+      </div>
+      {page !== 'home' && <footer className="page-foot">Public shelter directory · Stock, requests and pickup assignments are simulated</footer>}
       {notice && <div className={`toast ${notice.error ? 'toast-error' : ''}`} role="status" aria-live="polite">{notice.message}</div>}
     </main>
   );

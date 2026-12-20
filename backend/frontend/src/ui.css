@@ -1,0 +1,16 @@
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@source "./components/ui";
+@theme inline {
+  --color-primary: #3454d1;
+  --color-primary-foreground: #ffffff;
+  --color-card: #ffffff;
+  --color-card-foreground: #17223e;
+  --color-background: #ffffff;
+  --color-foreground: #17223e;
+  --color-muted-foreground: #485875;
+  --color-input: #8494b2;
+  --color-border: #dce3ef;
+  --color-ring: #3454d1;
+}

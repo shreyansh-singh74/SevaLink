@@ -8,11 +8,13 @@ from test_local import call, race_claims
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("base", help="Local server or deployed demo API base URL")
+    parser.add_argument("base", help="Local rehearsal base URL")
     base = parser.parse_args().base.rstrip("/")
     status, health = call(base, "/health")
     if status != 200 or health.get("dataOrigin") != "SIMULATED":
         raise SystemExit("Use a simulated Blanket Run endpoint.")
+    if health.get("mode") == "aws":
+        raise SystemExit("AWS claims require a linked Telegram volunteer. Use the local rehearsal server.")
     rows = call(base, "/assignments")[1]["assignments"]
     matches = [row for row in rows if row["status"] == "OPEN"
                and row["shelterRequestId"] == "sh-north-critical-demo" and row["quantity"] == 80]

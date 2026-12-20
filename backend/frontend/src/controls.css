@@ -1,0 +1,75 @@
+/* Keep interactive states together, including controls on the dark dispatch panels. */
+:root {
+  --hover-surface: #ebf0ff;
+  --pressed-surface: #dce6ff;
+  --control-border: #aebbd4;
+  --focus-ring: #3454d1;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 650;
+  line-height: 1.35;
+  border-radius: 8px;
+  text-decoration: none;
+}
+.button.secondary { color: var(--green-dark); border-color: var(--control-border); }
+.text-button { text-underline-offset: 3px; font-weight: 600; }
+:is(.intro, .drive-hero, .volunteer .assignment-card) {
+  --focus-ring: var(--lime);
+  --primary-hover: #aefff2;
+  --primary-pressed: #58cfbc;
+}
+.volunteer .assignment-card :is(.text-button, .share-message a) { color: var(--lime); }
+.volunteer .assignment-card .button.secondary { color: white; }
+
+@media (hover: hover) {
+  .button.primary:hover:not(:disabled) {
+    background: var(--primary-hover, var(--green-dark));
+  }
+  :is(.button.secondary, .share-message button, .city-float button,
+      .drive-step, .drive-match, .atlas-row, .work-nav a, .work-nav button,
+      .pickup-tabs button, .view-switch button):hover:not(:disabled, [aria-current], [aria-pressed=true]) {
+    background-color: var(--hover-surface);
+    color: var(--green-dark);
+  }
+  .button.secondary:hover:not(:disabled) { border-color: var(--green); }
+  :is(.text-button, summary):hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px; }
+  .city-canvas .node-pin:hover:enabled { box-shadow: 0 0 0 3px var(--green-dark); }
+}
+
+.button.primary:active:not(:disabled) { background: var(--primary-pressed, #20398e); }
+:is(.button.secondary, .share-message button, .city-float button, .drive-step, .drive-match,
+    .atlas-row, .work-nav a, .work-nav button, .pickup-tabs button, .view-switch button):active:not(:disabled, [aria-current], [aria-pressed=true]) {
+  color: var(--green-dark);
+  background-color: var(--pressed-surface);
+}
+
+.shell :is(a, button, summary, input, select, textarea):focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+/* Keep focus inside scrollable tab strips and edge-to-edge list rows. */
+.shell :is(.atlas-row, .work-nav button, .work-nav a):focus-visible {
+  outline-offset: -3px;
+}
+.shell .work-nav [aria-current]:focus-visible { --focus-ring: var(--lime); }
+@media (prefers-reduced-motion: no-preference) {
+  :is(.button, .atlas-row, .city-float button) {
+    transition: background-color 120ms ease, border-color 120ms ease;
+  }
+}
+
+.shell .eyebrow { font-size: 12px; font-weight: 650; letter-spacing: .01em; text-transform: none; }
+.drive-app .panel h2, .atlas-index h2 { font-weight: 650; letter-spacing: -.025em; }
+.atlas-tools .pickup-tabs { margin: 0; gap: 2px; }
+.atlas-tools .pickup-tabs button { font-size: 14px; padding: 9px 11px; }
+.atlas-row, .atlas-detail { font-size: 14px; line-height: 1.5; }
+.atlas-row span { font-size: 13px; }
+@media (max-width: 760px) {
+  .atlas-tools :is(.pickup-tabs, .atlas-buttons) { flex: 1 0 min(100%, 285px); }
+  .atlas-tools :is(.pickup-tabs, .atlas-buttons) button { flex: 1; padding-inline: 5px; font-size: 13px; }
+}

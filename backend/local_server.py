@@ -30,6 +30,7 @@ sys.path.insert(0, str(SRC))
 
 from demo_data import COLLECTION_POINTS, SHELTER_REQUESTS  # noqa: E402
 from allocation_engine import propose_allocation  # noqa: E402
+from shelter_requests import archive_status
 from request_change import ChangeConflict, prepare_change  # noqa: E402
 
 DATA_FILE = Path(os.environ.get("BLANKET_RUN_DATA_FILE", ROOT / ".local" / "store.json")).resolve()
@@ -176,6 +177,8 @@ class BlanketRunHandler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path.rstrip("/") or "/"
         if path == "/":
             return self._send_frontend_file(path)
+        if path == "/trip":
+            return self._send_frontend_file_trip()
         if path == "/health":
             return self._send(200, {"ok": True, "mode": "local", "dataOrigin": "SIMULATED"})
         if path == "/assignments":
@@ -198,8 +201,36 @@ class BlanketRunHandler(BaseHTTPRequestHandler):
                 return self._send(404, {"error": "Record not found"})
             return self._send(200, item)
 
+    def _send_frontend_file_trip(self):
+        return self._send(200, (SRC / "trip.html").read_text(), "text/html; charset=utf-8")
+
+    def _drive(self, remote):
+        from drives import execute
+        folder = DATA_DIR / "drives"
+        def load(key):
+            path = folder / (key + ".json")
+            return json.loads(path.read_text()) if path.exists() else None
+        def save(state):
+            state["version"] += 1
+            folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+            path = folder / (state["id"] + ".json")
+            tmp = path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(state))
+            tmp.replace(path)
+        try:
+            if self.headers.get_content_type() != "application/json":
+                return self._send(400, {"error":"Use JSON."})
+            body = self._body()
+            with LOCK:
+                result = execute(body, remote, load, save, "/trip")
+            return self._send(result["statusCode"], result["body"])
+        except ValueError:
+            return self._send(400, {"error":"Check the request."})
+
     def do_POST(self):
         path = urlparse(self.path).path.rstrip("/") or "/"
+        if path in ("/drives", "/trip"):
+            return self._drive(path == "/trip")
         replan = re.fullmatch(r"/shelter-requests/([^/]+)/replan", path)
         if replan:
             try:
@@ -475,6 +506,8 @@ class BlanketRunHandler(BaseHTTPRequestHandler):
                         else "PARTIALLY_FULFILLED" if allocated > 0
                         else "PENDING"
                     )
+                    if "archived" in body or item.get("status") == "ARCHIVED":
+                        updated["status"] = archive_status(item, body)
                 updated["version"] = int(item.get("version", 1)) + 1
                 data[key][data[key].index(item)] = updated
                 _write_data(data)

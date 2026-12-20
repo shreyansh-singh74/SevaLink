@@ -1,0 +1,34 @@
+.share-message {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  flex-basis: 100%;
+  min-width: 0;
+  gap: 6px 14px;
+  color: var(--green, #485875);
+  font-size: 13px;
+}
+.share-message a,
+.share-message button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  color: inherit;
+  font-weight: 650;
+  text-underline-offset: 3px;
+}
+.share-message button {
+  padding: 6px 10px;
+  background: #ffffff;
+  border: 1px solid var(--line, #aebbd4);
+  border-radius: 8px;
+}
+.share-message a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.share-message [role="status"]:empty { display: none; }
+.share-message textarea {
+  width: 100%;
+  padding: 8px;
+  font: inherit;
+  line-height: 1.45;
+  resize: vertical;
+}

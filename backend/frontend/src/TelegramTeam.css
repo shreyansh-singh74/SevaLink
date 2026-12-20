@@ -1,0 +1,28 @@
+.telegram-offers {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:16px;
+  margin-bottom:18px;
+}
+.telegram-offers > div { max-width:70ch; }
+.telegram-offers > button {flex:none;}
+.telegram-actions {display:flex; flex-wrap:wrap; gap:14px; align-items:center;}
+.telegram-invite .drive-line {margin-top:20px; padding-bottom:0;}
+.telegram-code {
+  padding:16px;
+  border-radius:10px;
+  margin:16px 0;
+  background:#e6ecf8;
+  color:var(--green-dark);
+}
+.telegram-code code {
+  display:block;
+  font-size:clamp(17px,2vw,22px);
+  margin-top:6px;
+  user-select:all;
+}
+@media(max-width:700px){
+  .telegram-offers {flex-direction:column; align-items:flex-start;}
+  .telegram-offers > button {width:100%;}
+}

@@ -1,0 +1,63 @@
+.run-route {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  background: #e6ecf8;
+}
+
+.run-route .run-route__map {
+  position: absolute;
+  inset: 0;
+}
+
+.run-route__map canvas { filter: saturate(.6); }
+
+.run-route__path {
+  position: absolute;
+  inset: var(--route-y, 32%) var(--route-x, 17%);
+  pointer-events: none;
+  color: #192b61;
+  font: 700 13px/1.2 'DM Sans', sans-serif;
+  white-space: nowrap;
+}
+
+.run-route__path > span {
+  position: absolute;
+  padding: 7px 11px;
+  border-radius: 7px;
+  background: #ffffff;
+  box-shadow: 0 2px 8px #192b6124;
+}
+
+.run-route__from { left: -16px; top: calc(100% + 15px); }
+.run-route__to { right: -16px; bottom: calc(100% + 15px); }
+
+.run-route__path::before,
+.run-route__path::after,
+.run-route__path i {
+  content: '';
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 17px;
+  height: 17px;
+  border: 3px solid white;
+  border-radius: 50%;
+  background: #192b61;
+  box-shadow: 0 1px 5px #192b6166;
+}
+
+.run-route__path::before { left: 0; top: 100%; }
+.run-route__path::after { left: 100%; top: 0; }
+.run-route__path i {
+  z-index: 1;
+  left: var(--position);
+  top: calc(100% - var(--position));
+  width: 21px;
+  height: 21px;
+  background: #00a69b;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .run-route__path i { transition: top .55s ease, left .55s ease; }
+}

@@ -1,4 +1,8 @@
-# Blanket Run architecture
+# SevaLink architecture
+
+[Current deployed system, recording script and architecture diagram](docs/architecture/README.md) · [Interactive walkthrough](https://main.d1qij4zbiauvby.amplifyapp.com/architecture/)
+
+The sections below preserve the earlier Blanket Run prototype design. The deployed independent-drive workflow uses Telegram.
 
 ## Product boundary
 
@@ -6,7 +10,7 @@ Blanket Run helps a volunteer coordinator move usable winter blankets from colle
 
 All Phase 1 records are simulated. The project has no NGO, shelter, DUSIB, or government integration and has not been validated by an operations partner.
 
-## Current system: local React preview
+## Original local React preview
 
 ```mermaid
 flowchart LR

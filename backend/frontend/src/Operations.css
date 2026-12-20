@@ -1,0 +1,27 @@
+.ops { color:var(--ink); font-size:15px; line-height:1.5; overflow-wrap:anywhere; }
+.ops h1 { max-width:22ch; font-size:clamp(32px,4vw,54px); color:var(--green-dark); margin:24px 0; letter-spacing:-.045em; }
+.ops h2 { font-size:21px; letter-spacing:-.025em; margin:0 0 10px; }
+.ops p { font-size:14px; color:var(--muted); margin:5px 0; }
+.ops .op-alert { color:#963b1b; font-weight:600; }
+.ops a,.ops .text-button { font-size:14px; color:var(--green); font-weight:650; text-underline-offset:4px; }
+.ops-grid { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr); gap:16px; align-items:start; }
+.ops aside { display:grid; gap:16px; }
+.ops .panel,.ops aside,.op-row > div { min-width:0; }
+.ops .op-row { border-top:1px solid var(--line); padding:14px 0; display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.ops .op-row:last-child { padding-bottom:0; }
+.op-row :is(time,a) { font-size:14px; flex:none; }
+.ops dl .op-row { padding:8px 0; }
+.ops dd { margin:0; font-weight:700; font-variant-numeric:tabular-nums; }
+.op-actions,.op-confirm form { display:flex; flex-wrap:wrap; gap:12px; align-items:end; }
+.op-confirm form { margin:10px 0; }
+.op-confirm input { max-width:100%; width:100%; min-width:0; }
+.op-confirm .field { flex:1 1 180px; min-width:0; }
+.op-confirm code { user-select:all; font-size:17px; color:var(--ink); }
+.op-confirm .text-button { margin:0 8px; text-decoration:underline; }
+.op-report { margin-bottom:16px; }
+@media (max-width:780px) {
+  .ops-grid { grid-template-columns:minmax(0,1fr); }
+  .ops .op-row { flex-wrap:wrap; gap:6px; }
+  .ops .op-row a,.op-actions a,.ops .text-button { padding:10px 0; }
+}
+.op-confirm summary { cursor:pointer; margin-top:12px; color:var(--green); font-weight:650; }

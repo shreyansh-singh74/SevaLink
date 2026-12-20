@@ -6,3 +6,4 @@ samconfig.toml
 !.env.example
 node_modules/
 frontend/dist/
+frontend/.env.local

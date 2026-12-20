@@ -27,11 +27,30 @@ Resources:
     Type: AWS::Serverless::Api
     Properties:
       StageName: Prod
+      AlwaysDeploy: true
+      MethodSettings:
+        - ResourcePath: /~1drives
+          HttpMethod: POST
+          ThrottlingRateLimit: 20
+          ThrottlingBurstLimit: 40
       EndpointConfiguration: REGIONAL
       Auth:
         ResourcePolicy:
-          IpRangeWhitelist:
-            - !Ref DemoCidr
+          CustomStatements:
+            # Only independent drives are public. Legacy shared data stays IP scoped.
+            - Effect: Allow
+              Principal: '*'
+              Action: execute-api:Invoke
+              Resource:
+                - 'execute-api:/Prod/POST/drives'
+                - 'execute-api:/Prod/OPTIONS/drives'
+            - Effect: Allow
+              Principal: '*'
+              Action: execute-api:Invoke
+              Resource: 'execute-api:/*'
+              Condition:
+                IpAddress:
+                  aws:SourceIp: !Ref DemoCidr
   # DynamoDB Tables
   CollectionPointsTable:
     Type: AWS::DynamoDB::Table
@@ -161,6 +180,9 @@ Resources:
     Properties:
       CodeUri: src/
       Handler: health.handler
+      Environment:
+        Variables:
+          RECEIPT_BASE: !Sub "https://${TelegramApi}.execute-api.${AWS::Region}.amazonaws.com/receive"
       Events:
         Health:
           Type: Api
@@ -195,6 +217,9 @@ Resources:
     Properties:
       CodeUri: src/
       Handler: assignments.handler
+      Environment:
+        Variables:
+          VERIFIED_CLAIMS_ONLY: "true"
       Policies:
         - Statement:
             - Effect: Allow
@@ -236,6 +261,12 @@ Resources:
             RestApiId: !Ref BlanketApi
             Path: /assignments
             Method: GET
+        ReopenLegacy:
+          Type: Api
+          Properties:
+            RestApiId: !Ref BlanketApi
+            Path: /assignments/{id}/reopen
+            Method: POST
         ClaimAssignment:
           Type: Api
           Properties:
@@ -243,7 +274,239 @@ Resources:
             Path: /assignments/{id}/claim
             Method: POST
 
+  VolunteerTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{AttributeName: id, AttributeType: S}]
+      KeySchema: [{AttributeName: id, KeyType: HASH}]
+      TimeToLiveSpecification: {AttributeName: expiresAt, Enabled: true}
+
+  InvitationFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: volunteers.invite
+      Environment:
+        Variables:
+          VOLUNTEERS_TABLE: !Ref VolunteerTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: dynamodb:PutItem
+              Resource: !GetAtt VolunteerTable.Arn
+      Events:
+        Invite:
+          Type: Api
+          Properties:
+            RestApiId: !Ref BlanketApi
+            Path: /volunteer-invites
+            Method: POST
+
+  TelegramApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 10
+        ThrottlingRateLimit: 5
+
+  TelegramFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: telegram_bot.handler
+      Environment:
+        Variables:
+          VOLUNTEERS_TABLE: !Ref VolunteerTable
+          DRIVES_TABLE: !Ref DriveTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem]
+              Resource: !GetAtt DriveTable.Arn
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/blanket-run/dev/telegram"
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:DeleteItem, dynamodb:PutItem]
+              Resource: !GetAtt VolunteerTable.Arn
+            - Effect: Allow
+              Action: dynamodb:GetItem
+              Resource: [!GetAtt CollectionPointsTable.Arn, !GetAtt ShelterRequestsTable.Arn]
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:UpdateItem, dynamodb:Scan, dynamodb:PutItem]
+              Resource: !GetAtt AssignmentsTable.Arn
+      Events:
+        Telegram:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref TelegramApi
+            Path: /telegram
+            Method: POST
+
+  EmergencyFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: emergency.handler
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:Scan, dynamodb:ConditionCheckItem, dynamodb:UpdateItem]
+              Resource: [!GetAtt CollectionPointsTable.Arn, !GetAtt ShelterRequestsTable.Arn, !GetAtt AssignmentsTable.Arn]
+            - Effect: Allow
+              Action: [dynamodb:PutItem, dynamodb:GetItem]
+              Resource: !GetAtt AssignmentsTable.Arn
+      Events:
+        Preview:
+          Type: Api
+          Properties:
+            RestApiId: !Ref BlanketApi
+            Path: /emergency-preview
+            Method: POST
+        Approve:
+          Type: Api
+          Properties:
+            RestApiId: !Ref BlanketApi
+            Path: /emergency-approvals
+            Method: POST
+
+  ReceiptFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: receipts.handler
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:UpdateItem]
+              Resource: !GetAtt AssignmentsTable.Arn
+      Events:
+        Issue:
+          Type: Api
+          Properties:
+            RestApiId: !Ref BlanketApi
+            Path: /assignments/{id}/receipt-code
+            Method: POST
+        Manual:
+          Type: Api
+          Properties:
+            RestApiId: !Ref BlanketApi
+            Path: /assignments/{id}/receipt
+            Method: POST
+        Receive:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref TelegramApi
+            Path: /receive
+            Method: GET
+        Confirm:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref TelegramApi
+            Path: /receive
+            Method: POST
+
+  DriveTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      StreamSpecification:
+        StreamViewType: NEW_AND_OLD_IMAGES
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
+      AttributeDefinitions: [{AttributeName: id, AttributeType: S}]
+      KeySchema: [{AttributeName: id, KeyType: HASH}]
+
+  DriveAlertsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: drive_alerts.handler
+      Timeout: 60
+      Environment:
+        Variables:
+          DRIVES_TABLE: !Ref DriveTable
+          VOLUNTEERS_TABLE: !Ref VolunteerTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/blanket-run/dev/telegram"
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem]
+              Resource: !GetAtt DriveTable.Arn
+            - Effect: Allow
+              Action: [dynamodb:GetRecords, dynamodb:GetShardIterator, dynamodb:DescribeStream, dynamodb:ListStreams]
+              Resource: !GetAtt DriveTable.StreamArn
+      Events:
+        DriveChange:
+          Type: DynamoDB
+          Properties:
+            Stream: !GetAtt DriveTable.StreamArn
+            StartingPosition: LATEST
+            BatchSize: 1
+            MaximumRetryAttempts: 3
+            MaximumRecordAgeInSeconds: 600
+            FunctionResponseTypes: [ReportBatchItemFailures]
+            FilterCriteria:
+              Filters:
+                - Pattern: '{"dynamodb":{"OldImage":{"data":{"S":[{"exists":true}]}},"NewImage":{"data":{"S":[{"exists":true}]}}}}'
+
+  DriveFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: drives.handler
+      Environment:
+        Variables:
+          DRIVES_TABLE: !Ref DriveTable
+          TRIP_BASE: !Sub "https://${TelegramApi}.execute-api.${AWS::Region}.amazonaws.com/trip"
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem]
+              Resource: !GetAtt DriveTable.Arn
+      Events:
+        Coordinator:
+          Type: Api
+          Properties:
+            RestApiId: !Ref BlanketApi
+            Path: /drives
+            Method: POST
+
+  TripFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: drives.handler
+      Environment:
+        Variables:
+          DRIVES_TABLE: !Ref DriveTable
+          TRIP_ONLY: 'true'
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem]
+              Resource: !GetAtt DriveTable.Arn
+      Events:
+        Mobile:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref TelegramApi
+            Path: /trip
+            Method: GET
+        UpdateTrip:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref TelegramApi
+            Path: /trip
+            Method: POST
+
 Outputs:
+  TelegramEndpoint:
+    Value: !Sub "https://${TelegramApi}.execute-api.${AWS::Region}.amazonaws.com/telegram"
   SeedFunctionName:
     Value: !Ref SeedDataFunction
   ApiEndpoint:

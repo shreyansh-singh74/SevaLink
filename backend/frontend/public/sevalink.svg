@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="272" height="88" viewBox="0 0 272 88" fill="#103e30">
+  <title>SevaLink</title>
+  <rect width="272" height="88" rx="16" fill="#faf6ec"/>
+  <g transform="translate(21 12) scale(2)"><g transform="translate(1.56 2.56) scale(.84)"><g transform="rotate(25 16 16)"><g transform="rotate(0 16 16)" stroke="#104936" fill="none">
+    <path d="M5 6V16a7.35 7.35 0 0 0 14.7 0v-2" stroke-width="5.8" stroke-linecap="butt"/>
+    <path d="M2.8 6.1V3M5 6.1V3M7.2 6.1V3" stroke-width="1.55"/>
+  </g><g transform="rotate(180 16 16)" stroke="#cf5223" fill="none">
+    <path d="M5 6V16a7.35 7.35 0 0 0 14.7 0v-2" stroke-width="5.8" stroke-linecap="butt"/>
+    <path d="M2.8 6.1V3M5 6.1V3M7.2 6.1V3" stroke-width="1.55"/>
+  </g></g></g></g>
+  <text x="80" y="59" font-family="DM Sans,Arial,sans-serif" font-weight="bold" font-size="43" letter-spacing="-2">SevaLink</text>
+</svg>

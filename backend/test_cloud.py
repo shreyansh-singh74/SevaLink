@@ -37,7 +37,10 @@ def main():
     status, _ = call(base, "/allocation-approvals", "POST",
                      {**payload, "idempotencyKey": "approval-stale-demo"})
     check(status == 409, "old proposal rejected with a fresh approval key")
-    check_dispatch(base, approved["assignments"])
+    if base == "mock":
+        check_dispatch(base, approved["assignments"])
+    else:
+        print("Use linked Telegram accounts for the AWS volunteer walkthrough.")
 
 
 if __name__ == "__main__":

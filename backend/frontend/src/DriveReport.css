@@ -1,0 +1,35 @@
+.drive-report {display:grid; gap:16px; min-width:0; font-variant-numeric:tabular-nums; overflow-wrap:anywhere;}
+.drive-report > header,.dr-actions {display:flex; align-items:center; flex-wrap:wrap; gap:10px; justify-content:space-between;}
+.drive-report h2,.drive-report h3,.drive-report dl {margin:0;}
+.drive-report h2 {font-size:clamp(24px,4vw,36px); letter-spacing:-.04em;}
+.drive-report h3 {font-size:19px; margin-bottom:10px;}
+.drive-report p:not(.eyebrow),.drive-report li {font-size:14px; color:#485875; line-height:1.5; margin:6px 0;}
+.drive-report ul {padding-left:18px;}
+.drive-report .dr-summary {display:grid; grid-template-columns:repeat(4,1fr); background:var(--green-dark); color:white; border-radius:16px; padding:16px; gap:14px;}
+.dr-summary dt {font-size:14px;}
+.drive-report dd {margin:0; font-weight:700;}
+.dr-summary dd {font-size:30px; margin-top:5px;}
+.dr-columns {display:grid; grid-template-columns:1fr 1fr; gap:14px;}
+.dr-columns dl div {display:flex; justify-content:space-between; font-size:14px; border-bottom:1px solid var(--line); padding:5px 0;}
+.dr-columns strong {display:block; margin-top:12px;}
+.drive-report textarea {font:inherit; width:100%; border:1px solid #aebbd4; border-radius:8px; padding:10px; resize:vertical;}
+.drive-report > *, .drive-report .panel {min-width:0;}
+.dr-scroll {overflow:auto;}
+.drive-report table {width:100%; min-width:520px; border-collapse:collapse;}
+.drive-report :is(th,td) {text-align:left; padding:10px 6px; font-size:13px; white-space:normal; border-bottom:1px solid var(--line);}
+@media screen and (max-width:720px){
+ .dr-columns {grid-template-columns:1fr;}
+ .drive-report .dr-summary {grid-template-columns:1fr 1fr;}
+}
+@media print {
+ body:has(.drive-report) *:not(:has(.drive-report),.drive-report,.drive-report *),
+ .drive-report .dr-actions,.drive-report form {display:none!important;}
+ body:has(.drive-report) *:has(.drive-report), .drive-report,.drive-report .panel,.dr-scroll {display:block!important; width:auto!important; max-width:none!important; overflow:visible!important; padding:0!important; margin:0!important; height:auto!important; box-shadow:none!important; border:none!important;}
+ .drive-report * {color:black!important; background:white!important; text-shadow:none!important;}
+ .drive-report .dr-summary {padding:8px 0; border-block:1px solid #333; border-radius:0;}
+ .drive-report .dr-summary dd {font-size:16pt;}
+ .drive-report h3 {margin:12pt 0 4pt; break-after:avoid;}
+ .drive-report table {min-width:0;}
+ .drive-report tr {break-inside:avoid;}
+ .drive-report :is(td,th,p,dt,li,dd) {font-size:9pt!important; padding:3pt 2pt!important;}
+}

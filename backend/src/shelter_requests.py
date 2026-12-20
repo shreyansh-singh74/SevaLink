@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import uuid
+from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 
 
@@ -137,6 +138,31 @@ def _list_requests(table):
     return items
 
 
+def validate_terms(item, body):
+    if "confirmedBy" in body:
+        item["confirmedBy"] = _required_text(body, "confirmedBy")
+        if not body.get("confirmedAt") or len(item["confirmedBy"]) > 60:
+            raise InputError("Include confirmation time and a role of at most 60 characters")
+    if "minimumLoad" in body:
+        item["minimumLoad"] = _positive_integer(body["minimumLoad"], "minimumLoad")
+        if item["minimumLoad"] > item["quantity"]:
+            raise InputError("Minimum load exceeds requested blankets")
+    for field in ("receivingUntil", "confirmedAt"):
+        if field not in body:
+            continue
+        try:
+            stamp = datetime.fromisoformat(body[field])
+            if stamp.tzinfo is None:
+                raise ValueError()
+        except (TypeError, ValueError):
+            raise InputError("Provide a date and time with a time zone")
+        if field == "confirmedAt" and stamp > datetime.now(timezone.utc):
+            raise InputError("Confirmation cannot be in the future")
+        if field == "receivingUntil" and stamp <= datetime.now(timezone.utc):
+            raise InputError("Receiving deadline must be in the future")
+        item[field] = stamp.astimezone(timezone.utc).isoformat(timespec="seconds")
+
+
 def _create_request(table, body):
     if "latitude" not in body or "longitude" not in body:
         raise InputError("Approximate latitude and longitude are required")
@@ -152,11 +178,23 @@ def _create_request(table, body):
         "version": 1,
         "dataOrigin": "SIMULATED",
     }
+    validate_terms(item, body)
     table.put_item(
         Item=item,
         ConditionExpression="attribute_not_exists(id)",
     )
     return item
+
+
+def archive_status(item, body):
+    if set(body) != {"archived", "expectedVersion"} or type(body["archived"]) is not bool:
+        raise InputError("Choose a shelter and refresh its version before removing or restoring it.")
+    _positive_integer(body["expectedVersion"], "expectedVersion")
+    if item.get("allocatedQuantity", 0):
+        raise InputError("This shelter has allocated blankets.")
+    if (item.get("status") == "ARCHIVED") == body["archived"]:
+        raise InputError("Shelter status changed. Refresh the map.")
+    return "ARCHIVED" if body["archived"] else "PENDING"
 
 
 def _update_request(table, request_id, body):
@@ -170,7 +208,7 @@ def _update_request(table, request_id, body):
 
     supported_fields = {
         "name", "location", "quantity", "priority", "latitude",
-        "longitude", "expectedVersion",
+        "longitude", "expectedVersion", "archived",
     }
     unknown_fields = set(body) - supported_fields
     if unknown_fields:
@@ -198,6 +236,9 @@ def _update_request(table, request_id, body):
         next_status = "PARTIALLY_FULFILLED"
     else:
         next_status = "PENDING"
+
+    if "archived" in body or current.get("status") == "ARCHIVED":
+        next_status = archive_status(current, body)
 
     updated = {
         "name": _required_text(body, "name") if "name" in body else current["name"],

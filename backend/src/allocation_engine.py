@@ -12,6 +12,7 @@ allocation proposal only; it does not reserve stock or dispatch volunteers.
 from __future__ import annotations
 
 import math
+from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 
 
@@ -159,7 +160,7 @@ def _version_map(records, prefix):
     return versions
 
 
-def _solve_tier(points, requests, remaining_stock):
+def _relax(points, requests, remaining_stock, excluded):
     """Maximize flow and minimize distance for one priority tier."""
     if not points or not requests:
         return {}
@@ -180,6 +181,8 @@ def _solve_tier(points, requests, remaining_stock):
     pair_edges = {}
     for point_index, point in enumerate(points):
         for request_index, request in enumerate(requests):
+            if (point["id"], request["id"]) in excluded:
+                continue
             distance_km = _haversine_km(point["coordinates"], request["coordinates"])
             distance_cost = int(round(distance_km * _COST_SCALE))
             edge = _add_edge(
@@ -197,6 +200,65 @@ def _solve_tier(points, requests, remaining_stock):
         for pair, (edge, distance_km) in pair_edges.items()
         if edge.initial_capacity > edge.capacity
     }
+
+
+def _window_open(value, now):
+    if not value:
+        return True
+    try:
+        deadline = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return deadline.tzinfo is not None and deadline > now
+    except (AttributeError, TypeError, ValueError):
+        return False
+
+
+def _score(flow):
+    return (sum(q for q, _ in flow.values()),
+            -sum(q * round(km * _COST_SCALE) for q, km in flow.values()))
+
+
+def _solve_tier(points, requests, remaining_stock):
+    """Branch on invalid flows: a trip carries zero or at least its minimum.
+
+    The unrestricted flow bounds any solution in the branch. Enforcing a
+    trip means reserving its minimum on both ends before solving again.
+    Cap the number of solves deterministically to keep approval reproducible
+    and bounded on highly constrained drives. Retain only feasible trips.
+    """
+    requests = [row for row in requests if row["windowOpen"] and row["remaining"] > 0]
+    minimum = {r["id"]: r["minimumLoad"] for r in requests}
+    excluded = {(p["id"], r["id"]) for p in points for r in requests
+                if min(remaining_stock[p["id"]], r["remaining"]) < r["minimumLoad"]}
+    pending = [(remaining_stock, requests, excluded, {})]
+    best, best_score = {}, (0, 0)
+    budget = min(128, max(4, 20000 // max(1, len(points) * len(requests))))
+    for _ in range(budget):
+        if not pending:
+            break
+        stock, targets, forbidden, fixed = pending.pop()
+        flow = _relax(points, targets, stock, forbidden)
+        for pair, (amount, km) in fixed.items():
+            flow[pair] = (amount + flow.get(pair, (0, km))[0], km)
+        if _score(flow) <= best_score:
+            continue
+        feasible = {pair: trip for pair, trip in flow.items() if trip[0] >= minimum[pair[1]]}
+        score = _score(feasible)
+        if score > best_score:
+            best, best_score = feasible, score
+        invalid = next((pair for pair in flow if pair not in feasible), None)
+        if invalid is None:
+            continue
+        point_id, request_id = invalid
+        amount = minimum[request_id]
+        if stock[point_id] >= amount and any(
+            r["id"] == request_id and r["remaining"] >= amount for r in targets
+        ):
+            reduced = [dict(r, remaining=r["remaining"] - amount) if r["id"] == request_id
+                       else r for r in targets]
+            pending.append(({**stock, point_id: stock[point_id] - amount}, reduced,
+                            forbidden, {**fixed, invalid: (amount, flow[invalid][1])}))
+        pending.append((stock, targets, forbidden | {invalid}, fixed))
+    return best
 
 
 def propose_allocation(points, requests):
@@ -218,6 +280,7 @@ def propose_allocation(points, requests):
         row["coordinates"] = _coordinates(row)
         point_rows.append(row)
 
+    now = datetime.now(timezone.utc)
     request_rows = []
     for source in requests:
         row = dict(source)
@@ -237,6 +300,8 @@ def propose_allocation(points, requests):
         row["priority"] = priority
         row["proposalNeed"] = row["quantity"] - row["allocatedQuantity"]
         row["remaining"] = row["proposalNeed"]
+        row["minimumLoad"] = _integer(row.get("minimumLoad", 1), "minimumLoad", minimum=1)
+        row["windowOpen"] = _window_open(row.get("receivingUntil"), now)
         row["coordinates"] = _coordinates(row)
         request_rows.append(row)
 
@@ -287,7 +352,7 @@ def propose_allocation(points, requests):
             "priority": request["priority"],
             "distanceKm": distance_display,
             "reason": (
-                f"{request['priority'].title()} request; selected in the minimum-distance "
+                f"{request['priority'].title()} request; selected in the distance-aware "
                 f"plan for this priority tier, about {distance_display:.2f} km straight-line."
             ),
             "status": "PROPOSED",
@@ -311,6 +376,9 @@ def propose_allocation(points, requests):
             "shelterName": str(request.get("name") or request["id"]),
             "priority": request["priority"],
             "quantity": request["remaining"],
+            **({"reason": "Receiving window closed or invalid"} if not request["windowOpen"]
+               else {"reason": "Check stock and minimum load"} if request["minimumLoad"] > 1
+               else {}),
         })
 
     unfilled_requests.sort(key=lambda item: (

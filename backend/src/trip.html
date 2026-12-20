@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzNiAzNiI+CiAgPHRpdGxlPlNldmFMaW5rPC90aXRsZT4KICA8c3R5bGU+QG1lZGlhKHByZWZlcnMtY29sb3Itc2NoZW1lOmRhcmspe2dbc3Ryb2tlPSIjMTA0OTM2Il17c3Ryb2tlOiNmZmYyZDd9Z1tzdHJva2U9IiNjZjUyMjMiXXtzdHJva2U6I2ZmOTY1N31yZWN0e2ZpbGw6IzEwM2UzMH19PC9zdHlsZT4KICA8cmVjdCBmaWxsPSIjZmZmOGViIiB3aWR0aD0iMzYiIGhlaWdodD0iMzYiIHJ4PSI5Ii8+CiAgPGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMS41IC40KSBzY2FsZSgxLjEpIj48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxLjU2IDIuNTYpIHNjYWxlKC44NCkiPjxnIHRyYW5zZm9ybT0icm90YXRlKDI1IDE2IDE2KSI+PGcgdHJhbnNmb3JtPSJyb3RhdGUoMCAxNiAxNikiIHN0cm9rZT0iIzEwNDkzNiIgZmlsbD0ibm9uZSI+CiAgICA8cGF0aCBkPSJNNSA2VjE2YTcuMzUgNy4zNSAwIDAgMCAxNC43IDB2LTIiIHN0cm9rZS13aWR0aD0iNS44IiBzdHJva2UtbGluZWNhcD0iYnV0dCIvPgogICAgPHBhdGggZD0iTTIuOCA2LjFWM001IDYuMVYzTTcuMiA2LjFWMyIgc3Ryb2tlLXdpZHRoPSIxLjU1Ii8+CiAgPC9nPjxnIHRyYW5zZm9ybT0icm90YXRlKDE4MCAxNiAxNikiIHN0cm9rZT0iI2NmNTIyMyIgZmlsbD0ibm9uZSI+CiAgICA8cGF0aCBkPSJNNSA2VjE2YTcuMzUgNy4zNSAwIDAgMCAxNC43IDB2LTIiIHN0cm9rZS13aWR0aD0iNS44IiBzdHJva2UtbGluZWNhcD0iYnV0dCIvPgogICAgPHBhdGggZD0iTTIuOCA2LjFWM001IDYuMVYzTTcuMiA2LjFWMyIgc3Ryb2tlLXdpZHRoPSIxLjU1Ii8+CiAgPC9nPjwvZz48L2c+PC9nPgo8L3N2Zz4K">
+<title>SevaLink · Trip</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f3ed;color:#19352b;font:16px/1.48 system-ui,sans-serif}
+main{max-width:33rem;margin:auto;padding:16px 16px 52px;overflow-wrap:anywhere}
+header,.row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+header b{font-size:21px;letter-spacing:-1px}
+h1,h2,p{margin:6px 0}
+h1{font-size:clamp(29px,7vw,40px);letter-spacing:-.03em;line-height:1.25}
+h2{font-size:19px;line-height:1.35}
+small,footer{font-size:14px;color:#4c665b}
+article{margin-top:14px;padding:18px;background:white;border:1px solid #dce3d9;border-radius:16px}
+.hero{background:#103c2d;color:white;border:0}
+.hero small{color:#deefd7}
+strong{display:inline-block;font-size:14px;padding:5px 10px;background:#d9ed9b;color:#103c2d;border-radius:9px}
+button,a,input{font:inherit;min-height:46px;border-radius:10px;padding:10px 13px}
+button,a{display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-weight:650;background:transparent;color:#104c38;border:1px solid #afc0b5;text-decoration:none}
+button:hover,a:hover{background:#eef4e6}
+button.primary{background:#174e3b;color:#fff;border:none}
+button:disabled{opacity:.55;cursor:wait}
+a{font-size:15px;flex:auto}
+.links{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+form button,input{display:block;width:100%;margin:12px 0 0}
+input{border:1px solid #71887f;background:white;color:#14241c}
+label{display:block;margin-top:10px}
+details{margin-top:16px}
+summary{cursor:pointer;color:#833613;padding:10px 0;font-weight:620}
+.warn,[role="alert"]:not(:empty){background:#ffedda;color:#78300d;padding:12px;border-radius:10px;margin-top:10px}
+footer{margin-top:20px}
+#notice{color:#174e3b}
+</style>
+<main>
+<header><b><svg aria-hidden="true" width="24" height="24" viewBox="0 0 30 32" fill="currentColor" style="vertical-align:middle;margin-right:7px"><g transform="translate(1.56 2.56) scale(.84)"><g transform="rotate(25 16 16)"><g transform="rotate(0 16 16)" stroke="#104936" fill="none">
+    <path d="M5 6V16a7.35 7.35 0 0 0 14.7 0v-2" stroke-width="5.8" stroke-linecap="butt"/>
+    <path d="M2.8 6.1V3M5 6.1V3M7.2 6.1V3" stroke-width="1.55"/>
+  </g><g transform="rotate(180 16 16)" stroke="#cf5223" fill="none">
+    <path d="M5 6V16a7.35 7.35 0 0 0 14.7 0v-2" stroke-width="5.8" stroke-linecap="butt"/>
+    <path d="M2.8 6.1V3M5 6.1V3M7.2 6.1V3" stroke-width="1.55"/>
+  </g></g></g></svg>SevaLink</b><div class="row"><button id="language" lang="hi">हिन्दी</button><button id="refresh">Refresh</button></div></header>
+<p role="status" id="notice">Checking trip…</p>
+<p role="alert" id="error"></p>
+<section id="trip"></section>
+<footer id="privacy"></footer>
+</main>
+<script>
+'use strict';
+const [driveId,tripId,role,token,...extra]=location.hash.slice(1).split('/');
+const driver=role==='driver';
+let hi=false, state=null, busy=false;
+const el=id=>document.getElementById(id);
+const t=(en,hindi)=>hi?hindi:en;
+const count=n=>t(n+(n===1?' blanket':' blankets'),n+' कंबल');
+function add(parent,tag,text,cls){
+  const node=document.createElement(tag);
+  if(text!=null) node.textContent=text;
+  if(cls) node.className=cls;
+  parent.append(node);
+  return node;
+}
+function time(iso){
+  return new Date(iso).toLocaleString(hi?'hi-IN':'en-IN',{
+    day:'numeric',month:'short',hour:'numeric',minute:'2-digit',timeZone:'Asia/Kolkata'
+  })+' IST';
+}
+function googleLink(value){
+  try{
+    const u=new URL(value);
+    if(u.protocol!=='https:' || u.port || u.username || u.password) return null;
+    if(/^maps\.google\.(com|co\.in)$/.test(u.hostname) ||
+      (/^(www\.)?google\.(com|co\.in)$/.test(u.hostname) && /^\/maps(\/|$)/.test(u.pathname))) return u.href;
+  }catch{}
+  return null;
+}
+function locationCard(title,place){
+  const card=add(el('trip'),'article');
+  add(card,'small',title);
+  add(card,'h2',place.name);
+  add(card,'p',place.location);
+  if(place.contact) add(card,'p',t('Contact · ','संपर्क · ')+place.contact);
+  const links=add(card,'div',null,'links');
+  const pin=Number.isFinite(place.latitude) && Number.isFinite(place.longitude)
+    ? encodeURIComponent(place.latitude+','+place.longitude) : '';
+  const original=googleLink(place.googleUrl);
+  const link=(text,url)=>{
+    const a=add(links,'a',text);
+    a.href=url; a.target='_blank'; a.rel='noopener noreferrer';
+  };
+  if(original || pin) link(t('Google Maps ↗','गूगल मैप्स ↗'),original || 'https://www.google.com/maps/search/?api=1&query='+pin);
+  if(pin) link(t('Directions ↗','रास्ता देखें ↗'),'https://www.google.com/maps/dir/?api=1&destination='+pin);
+}
+function action(card,key,label,field,confirmText,secondary=false){
+  const form=add(card,'form');
+  let input;
+  if(field){
+    const wrapper=add(form,'label',field.label);
+    input=add(wrapper,'input');
+    Object.assign(input,field.props);
+  }
+  const button=add(form,'button',label,secondary?'':'primary');
+  button.type='submit';
+  form.onsubmit=event=>{
+    event.preventDefault();
+    if(busy || !form.reportValidity()) return;
+    const data=field?field.payload(input):{};
+    if(confirmText && !window.confirm(confirmText(data))) return;
+    send(key,data);
+  };
+}
+function render(){
+  el('language').textContent=t('हिन्दी','English');
+  el('language').lang=t('hi','en');
+  document.documentElement.lang=t('en','hi');
+  el('refresh').textContent=t('Refresh','रीफ़्रेश');
+  el('privacy').textContent=t('Keep this link private. Anyone with it can update this trip. Contact your coordinator for help.',
+    'यह लिंक निजी रखें। इससे कोई भी इस यात्रा को अपडेट कर सकता है। सहायता के लिए समन्वयक से संपर्क करें।');
+  const root=el('trip');
+  root.replaceChildren();
+  if(!state) return;
+  const {driveName,trip,point,request,person}=state;
+  const {status,quantity,received=0,distributed=0}=trip;
+  const statuses={
+    ASSIGNED:t('Assigned','सौंपी गई'), CLAIMED:t('Accepted','स्वीकृत'),
+    PICKED_UP:t('In transit','रास्ते में'), DELIVERED:t('Awaiting receipt','प्राप्ति की पुष्टि बाकी'),
+    RECEIVED:t('Received','प्राप्त'), DECLINED:t('Declined','अस्वीकृत'),
+    RETURNED:t('Returned','वापस किए गए'), CANCELLED:t('Cancelled','रद्द'), OPEN:t('Open','उपलब्ध')
+  };
+  if(state.simulated || state.demo) add(root,'p',t('Rehearsal only. Do not travel.','केवल अभ्यास। यात्रा न करें।'),'warn');
+  const hero=add(root,'article',null,'hero');
+  const row=add(hero,'div',null,'row');
+  add(row,'small',driveName);
+  add(row,'strong',statuses[status] || status);
+  add(hero,'h1',count(quantity));
+  add(hero,'p',(driver?t('Volunteer','स्वयंसेवक'):t('Receiving team','वितरण टीम'))+' · #'+trip.id.slice(-6));
+  if(person?.name) add(hero,'small',person.name);
+  if(request.receivingUntil) add(hero,'p',t('Receive by ','प्राप्ति की समय सीमा ')+time(request.receivingUntil));
+  if(trip.eta) add(hero,'p',t('Expected arrival ','आगमन का समय ')+time(trip.eta));
+  if(state.coordinatorContact) add(hero,'p',t('Coordinator · ','समन्वयक · ')+state.coordinatorContact);
+  if(trip.problem) add(root,'p',t('Issue reported · ','समस्या दर्ज · ')+trip.problem,'warn');
+  const card=add(root,'article');
+  const closed=request.receivingUntil && Date.parse(request.receivingUntil)<=Date.now();
+  if(status==='RECEIVED'){
+    const left=received-distributed-(trip.heldReturn||0);
+    add(card,'h2',t('Shelter count','आश्रय की गिनती'));
+    add(card,'p',t('Received ','प्राप्त ')+received+t(' · Handed out ',' · वितरित ')+distributed+t(' · Remaining ',' · शेष ')+left);
+    if(trip.heldReturn) add(card,'p',t('Returned to collection point · ','संग्रह स्थल को वापस · ')+trip.heldReturn);
+    if(received+(trip.resolved||0)<quantity) add(card,'p',t('Short at receipt · ','प्राप्ति में कमी · ')+(quantity-received-(trip.resolved||0)),'warn');
+    if(!driver && left>0){
+      action(card,'handout',t('Record handout','वितरण दर्ज करें'),{
+        label:t('New blankets handed out since the last update','पिछले अपडेट के बाद बाँटे गए अतिरिक्त कंबल'),
+        props:{type:'number',inputMode:'numeric',min:1,max:left,step:1,required:true},
+        payload:i=>({count:i.valueAsNumber})
+      },d=>t('Add '+d.count+' to the previous '+distributed+' handed out?','पहले बाँटे गए '+distributed+' में '+d.count+' और जोड़ें?'));
+    }
+  }else if(!driver && status==='DELIVERED'){
+    add(card,'h2',request.name);
+    add(card,'p',t('Match the trip number and pickup point with the volunteer. Confirm once, including zero if nothing arrived.',
+      'स्वयंसेवक से यात्रा का नंबर और सामान लेने का स्थान मिलाएँ। एक बार पुष्टि करें। कुछ न मिलने पर शून्य दर्ज करें।'));
+    action(card,'receive',t('Confirm receipt','प्राप्ति की पुष्टि करें'),{
+      label:t('Blankets actually received','वास्तव में मिले कंबल'),
+      props:{type:'number',inputMode:'numeric',min:0,max:quantity,step:1,required:true},
+      payload:i=>({received:i.valueAsNumber})
+    },d=>t('Confirm '+d.received+' received out of '+quantity+'?',quantity+' में से '+d.received+' मिले?'));
+  }else if(driver && ['ASSIGNED','CLAIMED','PICKED_UP'].includes(status)){
+    if(closed) add(card,'p',t('Receiving time has passed. Contact the coordinator.','समय सीमा बीत गई। समन्वयक से संपर्क करें।'),'warn');
+    if(status==='ASSIGNED' && !closed){
+      add(card,'h2',point.name+' → '+request.name);
+      action(card,'accept',t('Accept trip','यात्रा स्वीकार करें'),{
+        label:t('Expected arrival at destination (IST)','गंतव्य पर आगमन का समय (IST)')+(!request.receivingUntil?t(' · optional',' · वैकल्पिक'):''),
+        props:{type:'datetime-local',required:!!request.receivingUntil},
+        payload:i=>i.value?{eta:new Date(i.value+'+05:30').toISOString()}:{}
+      });
+    }
+    if(status==='CLAIMED' && !closed){
+      add(card,'p',t('Count the blankets at pickup before confirming.','पुष्टि करने से पहले कंबल गिनें।'));
+      action(card,'collect',t('Confirm collection','संग्रह की पुष्टि करें'),null,()=>t('Collected '+count(quantity)+'?',count(quantity)+' ले लिए?'));
+    }
+    if(status==='PICKED_UP'){
+      add(card,'p',t('Confirm only after the handoff at ','यहाँ सौंपने के बाद ही पुष्टि करें · ')+request.name);
+      action(card,'deliver',t('Report delivered','डिलीवरी दर्ज करें'),null,()=>t('Handed over '+count(quantity)+'?',count(quantity)+' सौंप दिए?'));
+    }else{
+      action(card,'decline',t('I can’t make this trip','मैं यह यात्रा नहीं कर सकता'),null,()=>t('Return this trip to the coordinator?','यात्रा समन्वयक को वापस दें?'),true);
+    }
+    if(!trip.problem){
+      const details=add(card,'details');
+      add(details,'summary',t('Report a problem','समस्या दर्ज करें'));
+      action(details,'problem',t('Send to coordinator','समन्वयक को भेजें'),{
+        label:t('What happened? Leave out personal details.','क्या हुआ? निजी जानकारी न दें।'),
+        props:{type:'text',maxLength:120,required:true,pattern:'.*\\S.*'},
+        payload:i=>({note:i.value.trim()})
+      });
+    }
+  }else{
+    add(card,'p',driver && status==='DELIVERED'
+      ?t('Delivery reported. The receiving team must confirm the count.','डिलीवरी दर्ज हुई। वितरण टीम गिनती की पुष्टि करेगी।')
+      :!driver && ['ASSIGNED','CLAIMED','PICKED_UP'].includes(status)
+        ?t('Refresh after the volunteer reports delivery to confirm the count.','डिलीवरी दर्ज होने के बाद रीफ़्रेश करके गिनती की पुष्टि करें।')
+        :t('No further action on this link.','इस लिंक पर कोई और कार्य नहीं है।'));
+  }
+  if(!['RETURNED','DECLINED','CANCELLED','OPEN'].includes(status)){
+    locationCard(t('01 · Pickup','01 · संग्रह स्थल'),point);
+    locationCard(t('02 · Delivery','02 · वितरण स्थल'),request);
+  }
+}
+async function send(action='view',fields={}){
+  if(busy) return;
+  const error=el('error'),notice=el('notice');
+  if(!driveId || !tripId || !token || extra.length || !['driver','receiver'].includes(role)){
+    error.textContent=t('Check this link with your coordinator.','समन्वयक से लिंक की जाँच करवाएँ।');
+    notice.textContent=''; return;
+  }
+  busy=true;
+  document.querySelectorAll('button,input').forEach(n=>n.disabled=true);
+  error.textContent='';
+  notice.textContent=t('Checking trip…','यात्रा की जाँच हो रही है…');
+  try{
+    const res=await fetch(location.pathname,{method:'POST',headers:{'Content-Type':'application/json'},
+      cache:'no-store',referrerPolicy:'no-referrer',redirect:'error',
+      body:JSON.stringify({driveId,tripId,role,token,action,version:state?.trip.version,...fields})});
+    const reply=await res.json();
+    if(!res.ok){
+      if([401,403,404,410].includes(res.status)){state=null;render();}
+      error.textContent=(reply.error || '')+' '+t('Refresh to check this trip.','यात्रा जाँचने के लिए रीफ़्रेश करें।');
+    }else{
+      state=reply;
+      render();
+      notice.textContent=action==='view'?'':t('Update saved.','अपडेट दर्ज हुआ।');
+    }
+  }catch{
+    error.textContent=t('Could not confirm the update. Refresh before trying again.','अपडेट की पुष्टि नहीं हुई। दोबारा प्रयास करने से पहले रीफ़्रेश करें।');
+  }finally{
+    busy=false;
+    document.querySelectorAll('button,input').forEach(n=>n.disabled=false);
+    if(!state || error.textContent) notice.textContent='';
+  }
+}
+el('refresh').onclick=()=>send();
+el('language').onclick=()=>{hi=!hi;render();if(!state)send();};
+window.addEventListener('hashchange',()=>location.reload());
+render();
+send();
+</script>
+</html>

@@ -1,0 +1,7 @@
+.pin-input { grid-column:1/-1;min-width:0;display:grid;gap:8px;grid-template-columns:minmax(0,1fr); }
+.pin-input .pin-preview { width:100%;height:205px;border-radius:12px;background:#ebf0ff;overflow:hidden; }
+.pin-input small { color:#485875;line-height:1.45;font-size:13px; }
+.pin-input small[role=alert] { color:#9b351a; }
+.pin-input .pin-caption { display:flex;justify-content:space-between;align-items:center;gap:5px;flex-wrap:wrap;font-size:13px;font-variant-numeric:tabular-nums; }
+.pin-input a { color:var(--green);font-weight:650; }
+.pin-input > button { justify-self:start; }

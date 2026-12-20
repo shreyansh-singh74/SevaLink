@@ -1,0 +1,17 @@
+.address-search {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 9px;
+  flex: none;
+  padding: 12px 16px;
+  font-size: 13px;
+  line-height: 1.45;
+  border-bottom: 1px solid var(--line);
+}
+.atlas-index header .address-search { padding: 8px 0 0; border: 0; }
+.address-search a { color: var(--green); font-weight: 700; text-underline-offset: 3px; }
+.address-search a:hover { color: var(--green-dark); }
+.address-search span { display: block; color: #485875; }
+.address-search [role=alert] { color: #96361a; }
+.address-results { max-height: min(32dvh, 280px); overflow-y: auto; scrollbar-width: thin; }
+.address-results .atlas-row { padding: 10px 6px; }

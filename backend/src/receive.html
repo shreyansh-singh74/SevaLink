@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzNiAzNiI+CiAgPHRpdGxlPlNldmFMaW5rPC90aXRsZT4KICA8c3R5bGU+QG1lZGlhKHByZWZlcnMtY29sb3Itc2NoZW1lOmRhcmspe2dbc3Ryb2tlPSIjMTA0OTM2Il17c3Ryb2tlOiNmZmYyZDd9Z1tzdHJva2U9IiNjZjUyMjMiXXtzdHJva2U6I2ZmOTY1N31yZWN0e2ZpbGw6IzEwM2UzMH19PC9zdHlsZT4KICA8cmVjdCBmaWxsPSIjZmZmOGViIiB3aWR0aD0iMzYiIGhlaWdodD0iMzYiIHJ4PSI5Ii8+CiAgPGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMS41IC40KSBzY2FsZSgxLjEpIj48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxLjU2IDIuNTYpIHNjYWxlKC44NCkiPjxnIHRyYW5zZm9ybT0icm90YXRlKDI1IDE2IDE2KSI+PGcgdHJhbnNmb3JtPSJyb3RhdGUoMCAxNiAxNikiIHN0cm9rZT0iIzEwNDkzNiIgZmlsbD0ibm9uZSI+CiAgICA8cGF0aCBkPSJNNSA2VjE2YTcuMzUgNy4zNSAwIDAgMCAxNC43IDB2LTIiIHN0cm9rZS13aWR0aD0iNS44IiBzdHJva2UtbGluZWNhcD0iYnV0dCIvPgogICAgPHBhdGggZD0iTTIuOCA2LjFWM001IDYuMVYzTTcuMiA2LjFWMyIgc3Ryb2tlLXdpZHRoPSIxLjU1Ii8+CiAgPC9nPjxnIHRyYW5zZm9ybT0icm90YXRlKDE4MCAxNiAxNikiIHN0cm9rZT0iI2NmNTIyMyIgZmlsbD0ibm9uZSI+CiAgICA8cGF0aCBkPSJNNSA2VjE2YTcuMzUgNy4zNSAwIDAgMCAxNC43IDB2LTIiIHN0cm9rZS13aWR0aD0iNS44IiBzdHJva2UtbGluZWNhcD0iYnV0dCIvPgogICAgPHBhdGggZD0iTTIuOCA2LjFWM001IDYuMVYzTTcuMiA2LjFWMyIgc3Ryb2tlLXdpZHRoPSIxLjU1Ii8+CiAgPC9nPjwvZz48L2c+PC9nPgo8L3N2Zz4K">
+<title>Confirm a receipt · SevaLink</title>
+<style>
+body{background:#f4f3ed;font:17px/1.5 system-ui;color:#103c2d;margin:0}main{max-width:27rem;margin:8vh auto;padding:1.6rem}h1{line-height:1.1}button,input{width:100%;padding:1rem;font:inherit;border-radius:10px;box-sizing:border-box;margin:10px 0;border:1px solid #899}button{background:#103c2d;color:white;cursor:pointer}button:disabled{opacity:.5}
+</style>
+<main><b><svg aria-hidden="true" width="24" height="24" viewBox="0 0 30 32" fill="currentColor" style="vertical-align:middle;margin-right:7px"><g transform="translate(1.56 2.56) scale(.84)"><g transform="rotate(25 16 16)"><g transform="rotate(0 16 16)" stroke="#104936" fill="none">
+    <path d="M5 6V16a7.35 7.35 0 0 0 14.7 0v-2" stroke-width="5.8" stroke-linecap="butt"/>
+    <path d="M2.8 6.1V3M5 6.1V3M7.2 6.1V3" stroke-width="1.55"/>
+  </g><g transform="rotate(180 16 16)" stroke="#cf5223" fill="none">
+    <path d="M5 6V16a7.35 7.35 0 0 0 14.7 0v-2" stroke-width="5.8" stroke-linecap="butt"/>
+    <path d="M2.8 6.1V3M5 6.1V3M7.2 6.1V3" stroke-width="1.55"/>
+  </g></g></g></svg>SevaLink · Simulated delivery</b><h1>Confirm receipt</h1><p id="info">Checking your link…</p>
+<form hidden><label>How many blankets arrived?<input required type="number" min="0" step="1"></label>
+<p>Enter the actual count, including zero. This confirmation can only be submitted once.</p><button>Confirm count</button></form><p role="status" id="feedback"></p></main>
+<script>
+const [id,code]=location.hash.slice(1).split('/');
+const form=document.querySelector('form'),input=document.querySelector('input'),button=document.querySelector('button');
+const info=document.querySelector('#info'), feedback=document.querySelector('#feedback');
+async function post(fields){
+ const response=await fetch(location.pathname,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,code,...fields})});
+ const data=await response.json();
+ if(!response.ok) throw Error(data.error||'Check the link with your coordinator.');
+ return data;
+}
+post({preview:true}).then(data=>{
+ info.textContent=data.shelter+' · '+data.quantity+' blankets reported by the volunteer.';
+ input.max=data.quantity;form.hidden=false;
+ form.onsubmit=async event=>{
+  event.preventDefault();button.disabled=true;
+  try{
+   const result=await post({receivedQuantity:input.valueAsNumber,expectedVersion:data.version});
+   form.hidden=true;feedback.textContent=result.receivedQuantity+' confirmed. '+result.outstanding+' left for coordinator review.';
+  }catch(error){feedback.textContent=error.message;button.disabled=false}
+ };
+}).catch(error=>info.textContent=error.message);
+</script></html>

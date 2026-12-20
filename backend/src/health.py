@@ -1,6 +1,7 @@
 """Small AWS endpoint used to verify the deployed API Gateway and Lambda path."""
 
 import json
+import os
 
 
 def handler(event, context):
@@ -14,6 +15,7 @@ def handler(event, context):
         "body": json.dumps({
             "ok": True,
             "mode": "aws",
+            "receiptBase": os.getenv("RECEIPT_BASE"),
             "dataOrigin": "SIMULATED",
         }),
     }

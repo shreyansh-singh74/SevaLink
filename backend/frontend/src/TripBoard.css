@@ -1,0 +1,26 @@
+.tb-list{display:grid;gap:14px;min-width:0}
+.tb-card{font-size:14px;line-height:1.5;min-width:0;overflow-wrap:anywhere}
+.tb-header,.tb-buttons{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.tb-header{justify-content:space-between;gap:4px}
+.tb-header h3{margin:4px 0;font-size:18px;letter-spacing:-.025em}
+.tb-card p{margin:5px 0}
+.tb-card small{font-size:13px;color:#485875}
+.tb-stage{background:#d9f6ef;color:#10514e;border-radius:16px;padding:5px 12px;font-size:13px}
+.tb-buttons{margin:12px 0 6px}
+.tb-card details{border-top:1px solid var(--line);margin-top:12px}
+.tb-card summary{cursor:pointer;color:var(--green);font-weight:650;padding:10px 0 2px}
+.tb-route{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:12px;margin:12px 0}
+.tb-route a,.tb-buttons a{color:var(--green);font-weight:650;text-underline-offset:3px}
+.tb-private,.tb-alert{padding:12px 14px;border-radius:10px;background:#d9f6ef;margin:12px 0}
+.tb-card .tb-alert{background:#fff0da;color:#813412}
+.tb-card form{display:grid;gap:10px;max-width:32rem;margin-top:14px}
+.tb-card form+form{padding-top:14px;border-top:1px dashed var(--line)}
+.tb-card .field{font-size:14px;display:grid;gap:6px;min-width:0}
+.tb-card .field input,.tb-card .field select{font-size:16px;min-width:0;width:100%}
+.tb-card button{justify-self:start;min-height:42px}
+
+.tb-list > h3 { margin: 12px 0 0; font-size: 17px; }
+.tb-count form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.tb-count .field { margin: 0; flex: 1 1 180px; }
+.tb-count input { min-height: 42px; }
+.tb-header small strong { color: var(--green-dark); }
